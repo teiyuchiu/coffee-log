@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>咖啡紀錄本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* layout: sticky bar with view tabs; calendar + day panel side by side on desktop, stacked on phone; coffee details open as a drawer sheet */
+:root{--bg:#f2f3f0;--surface:#fff;--ink:#1d2320;--muted:#66706b;--line:#dcdfda;--accent:#2d5e50;--on-accent:#fff;--danger:#b3372f;--c-bean:#2d6a57;--c-can:#3f66a0;--c-drip:#a8681a;--c-other:#7d5a93;--font-body:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151a18;--surface:#1e2522;--ink:#e8ece9;--muted:#9aa5a0;--line:#2f3835;--accent:#6fb59f;--on-accent:#0f1a16;--danger:#ef8a80;--c-bean:#58b59a;--c-can:#7fa3dc;--c-drip:#dfa14f;--c-other:#b896cc;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151a18;--surface:#1e2522;--ink:#e8ece9;--muted:#9aa5a0;--line:#2f3835;--accent:#6fb59f;--on-accent:#0f1a16;--danger:#ef8a80;--c-bean:#58b59a;--c-can:#7fa3dc;--c-drip:#dfa14f;--c-other:#b896cc;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--font-body);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.bar h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em;flex:1 0 auto}
+.tabs{display:flex;gap:4px;overflow-x:auto;order:3;flex:1 0 100%;padding-bottom:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:1px solid transparent;background:none;color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;font-weight:500}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;min-height:38px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{color:var(--danger)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:13px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (min-width:860px){.tabs{order:0;flex:0 1 auto}.bar h1{flex:0 0 auto}.bar-in{gap:8px 24px}.bar-actions{margin-left:auto}}
+.bar-actions{display:flex;gap:8px;margin-left:auto}
+@media (min-width:860px){.bar-actions{margin-left:auto}}
+main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
+[hidden]{display:none!important}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+</style>
+<header class="bar"><div class="bar-in">
+  <h1>咖啡紀錄本</h1>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="檢視"></nav>
+  <div class="bar-actions" id="actions"></div>
+</div></header>
+<main id="main"><p class="muted">載入中…</p></main>
+
+<style>
+.cal-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px}
+.cal-top h2{margin:0;font-size:20px;font-weight:700;min-width:7.5em}
+.nav{display:flex;gap:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.fchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
+.fchip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cal-layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.cal-layout{grid-template-columns:minmax(0,1fr) 370px;align-items:start}.panel{position:sticky;top:112px}}
+.wd,.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.wd{font-size:12px;color:var(--muted);text-align:center;padding-bottom:4px}
+.grid7{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cell{background:var(--surface);min-height:104px;padding:6px;text-align:left;border:0;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cell:hover{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.cell.out .num{opacity:.4}
+.cell.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.num{font-size:13px;font-family:var(--font-mono);width:24px;height:24px;display:grid;place-items:center;border-radius:99px}
+.cell.today .num{background:var(--accent);color:var(--on-accent)}
+.mini{font-size:12px;line-height:1.35;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--c) 15%,var(--surface));border-left:3px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:11px;color:var(--muted)}
+.dots{display:none;gap:3px;flex-wrap:wrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--c)}
+@media (max-width:700px){.cell{min-height:54px;padding:3px 4px;align-items:center}.mini,.more{display:none}.dots{display:flex;justify-content:center}}
+.panel h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.stack{display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.card-head{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.card-title{border:0;background:none;padding:0;text-align:left;font-weight:700;font-size:16px;cursor:pointer;line-height:1.35}
+.card-title:hover{text-decoration:underline}
+.tchip{font-size:11px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c);font-weight:500;white-space:nowrap}
+.logrow{border:0;background:none;text-align:left;padding:8px 0 0;border-top:1px dashed var(--line);cursor:pointer;display:grid;gap:2px;width:100%}
+.logrow:hover .lr-sum{color:var(--accent)}
+.lr-top{font-size:13px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lr-sum{font-family:var(--font-mono);font-size:12.5px}
+.lr-note{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:24px;text-align:center;color:var(--muted);display:grid;gap:10px;justify-items:center}
+</style>
+
+<style>
+.list-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.list-top h2{margin:0;font-size:20px;flex:1 0 auto}
+.search{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);min-width:0;flex:0 1 220px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.icard{text-align:left;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:12px;padding:14px;display:grid;gap:6px;align-content:start}
+.icard:hover{border-color:var(--muted);border-left-color:var(--c)}
+.icard h3{margin:0;font-size:16px;line-height:1.35}
+.ic-line{font-size:13px;color:var(--muted)}
+.ic-line b{font-weight:500;color:var(--ink)}
+.ic-foot{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding-top:6px;border-top:1px dashed var(--line);margin-top:4px}
+.pill{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+</style>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,16,14,.5);z-index:50;display:flex;justify-content:flex-end}
+.sheet{background:var(--bg);width:min(780px,100%);height:100%;overflow:auto;overscroll-behavior:contain}
+.sh-head{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
+.sh-head h2{margin:0;font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad{padding:16px 16px 60px;display:grid;gap:18px}
+.noscroll{overflow:hidden}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.sec-h h3{margin:0;font-size:16px}
+.info{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0}
+.info>div{background:var(--surface);padding:9px 12px;min-width:0}
+.info dt{font-size:12px;color:var(--muted)}
+.info dd{margin:0;overflow-wrap:anywhere}
+.info dd.na{color:var(--line)}
+.info .w2{grid-column:1/-1}
+.sub{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:14px;display:grid;gap:9px}
+.sub-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sub-h .n{font-family:var(--font-mono);font-weight:500;color:var(--c)}
+.sub-h .d{font-weight:700}
+.sub-h .sp{margin-left:auto}
+.params{display:flex;flex-wrap:wrap;gap:6px}
+.p{font-family:var(--font-mono);font-size:12.5px;background:color-mix(in srgb,var(--ink) 6%,var(--surface));padding:2px 8px;border-radius:6px}
+.p i{font-style:normal;color:var(--muted);margin-right:4px;font-family:var(--font-body)}
+.tools{font-size:12px;color:var(--muted)}
+.diff{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.diff span{color:var(--ink)}
+.diff span::before{content:"Δ ";color:var(--accent);font-family:var(--font-mono)}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.lbl{font-size:12px;color:var(--muted);margin-bottom:1px}
+.txt a{color:var(--accent)}
+.form{display:grid;gap:14px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.f{display:grid;gap:4px;align-content:start;min-width:0}
+.f.wide{grid-column:1/-1}
+.fl{font-size:13px;color:var(--muted)}
+.fh{font-size:12px;color:var(--muted)}
+.f input,.f select,.f textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:16px;min-width:0}
+.f textarea{min-height:84px;resize:vertical}
+.brew{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:color-mix(in srgb,var(--ink) 3%,var(--bg))}
+.brew[hidden]{display:none}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.note-ok{font-size:13px;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--bg));padding:8px 12px;border-radius:8px}
+.err{color:var(--danger);margin:0;font-size:14px;min-height:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:10px 0;border-top:1px solid var(--line)}
+.actions .sp{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;z-index:90;font-size:14px;max-width:90vw}
+.dlg{background:var(--surface);border-radius:14px;padding:20px;max-width:360px;margin:auto;display:grid;gap:14px;border:1px solid var(--line)}
+.scrim.mid{justify-content:center;align-items:center;padding:16px}
+textarea.backup{width:100%;min-height:110px;font-family:var(--font-mono);font-size:12px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+</style>
+
+<script>
+(function(){
+"use strict";
+const TYPES={bean:{label:'咖啡豆手沖',cv:'--c-bean'},can:{label:'咖啡聽',cv:'--c-can'},drip:{label:'濾掛',cv:'--c-drip'},other:{label:'其他',cv:'--c-other'}};
+const TABS=[['cal','日曆'],['bean','咖啡豆手沖'],['can','咖啡聽'],['drip','濾掛'],['other','其他']];
+const FIELDS=[
+ ['buyForm','購買形式','combo',['實體店購買','網路購買','禮物','訂閱','自己烘焙']],
+ ['buyDate','購買日期','date'],
+ ['roastDate','烘焙日','date'],
+ ['restDays','養豆天數（日）','number'],
+ ['price','價格（元）','number'],
+ ['weight','重量（g）','number'],
+ ['process','處理法','combo',['水洗','日曬','蜜處理','厭氧','厭氧日曬','濕剝法','二氧化碳浸漬','酵母發酵']],
+ ['roast','烘焙度','combo',['極淺焙','淺焙','淺中焙','中焙','中深焙','深焙']],
+ ['maker','製造商','combo',[]],
+ ['flavor','風味','text',[],true],
+ ['note','備註','textarea',[],true],
+ ['variety','品種','combo',['Geisha 藝伎','Bourbon 波旁','Typica 鐵比卡','Caturra 卡杜拉','Catuai 卡圖艾','SL28','SL34','Pacamara 帕卡馬拉','Heirloom 原生種','74110','74158','Castillo 卡斯提優']],
+ ['origin','產區','combo',['衣索比亞 耶加雪菲','衣索比亞 古吉','肯亞','哥倫比亞','巴拿馬 波魁特','瓜地馬拉','哥斯大黎加','台灣','巴西','盧安達']],
+ ['altitude','海拔','text'],
+ ['drinkWay','飲用方式','combo',['手沖','冰手沖','義式','冷萃','濾掛','即溶','加牛奶']],
+ ['shop','店家','combo',[]]
+];
+const SLOTS=['早上','上午','中午','下午','晚上'];
+const WD=['日','一','二','三','四','五','六'];
+const DEF_PREFS={defaults:{dripper:'HARIO V60 NEO01',kettle:'泰摩手沖壺',grinder:'1zpresso ZP-6'},tools:{dripper:['HARIO V60 NEO01'],kettle:['泰摩手沖壺'],grinder:['1zpresso ZP-6']}};
+const TOOLK=[['dripper','濾杯'],['kettle','手沖壺'],['grinder','磨豆機']];
+/* ---------- helpers ---------- */
+function add(e,k){for(const c of k){if(c==null||c===false)continue;if(Array.isArray(c))add(e,c);else e.append(c.nodeType?c:document.createTextNode(String(c)))}}
+function h(t,a,...k){const e=document.createElement(t);if(a)for(const n in a){const v=a[n];if(v==null||v===false)continue;if(n==='class')e.className=v;else if(n.startsWith('on'))e.addEventListener(n.slice(2),v);else if(n==='value'||n==='checked'||n==='disabled')e[n]=v;else e.setAttribute(n,v===true?'':v)}add(e,k);return e}
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const utc=s=>{const[a,b,c]=s.split('-').map(Number);return Date.UTC(a,b-1,c)};
+const dayDiff=(a,b)=>Math.round((utc(b)-utc(a))/864e5);
+const md=s=>{const[,m,d]=s.split('-');return +m+'/'+ +d};
+const wdOf=s=>WD[new Date(utc(s)).getUTCDay()];
+const longDay=s=>{const[,m,d]=s.split('-');return +m+'月'+ +d+'日（週'+wdOf(s)+'）'};
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const has=v=>v!==undefined&&v!==null&&v!=='';
+const uniq=a=>[...new Set(a.filter(Boolean))];
+const clean=o=>JSON.parse(JSON.stringify(o));
+const tcol=t=>'var('+(TYPES[t]||TYPES.other).cv+')';
+function selectEl(opts,val,id){const s=h('select',{id},opts.map(([v,l])=>h('option',{value:v},l)));s.value=val;return s}
+
+/* ---------- state & storage ---------- */
+const S={ready:false,mode:'loading',items:{},logs:{},prefs:null,tab:'cal',month:today().slice(0,7),sel:today(),filter:'all',q:''};
+let DB=null;
+const prefs=()=>{const p=S.prefs||{};return{defaults:{...DEF_PREFS.defaults,...(p.defaults||{})},tools:{dripper:[...(p.tools?.dripper||DEF_PREFS.tools.dripper)],kettle:[...(p.tools?.kettle||DEF_PREFS.tools.kettle)],grinder:[...(p.tools?.grinder||DEF_PREFS.tools.grinder)]}}};
+function saveLocal(){try{localStorage.setItem('coffee-log-v1',JSON.stringify({items:S.items,logs:S.logs,prefs:S.prefs}))}catch(e){}}
+function loadLocal(){try{const r=localStorage.getItem('coffee-log-v1');return r?JSON.parse(r):null}catch(e){return null}}
+function persist(col,id,obj){
+  if(S.mode==='db'&&DB){try{const p=DB.doc(col+'/'+id);const r=obj?p.set(clean(obj)):p.delete();if(r&&r.catch)r.catch(e=>toast('儲存失敗：'+(e&&e.message||e)))}catch(e){toast('儲存失敗：'+(e&&e.message||e))}}
+  else saveLocal();
+}
+const putItem=o=>{S.items[o.id]=o;persist('coffeeItems',o.id,o)};
+const putLog=o=>{S.logs[o.id]=o;persist('coffeeLogs',o.id,o)};
+const putPrefs=o=>{S.prefs=o;persist('coffeeSettings','prefs',o)};
+function delLog(id){delete S.logs[id];persist('coffeeLogs',id,null)}
+function delItem(id){logsOf(id).forEach(l=>delLog(l.id));delete S.items[id];persist('coffeeItems',id,null)}
+
+const slotRank=l=>{const i=SLOTS.indexOf(l.slot);return i<0?-1:i};
+const cmpLog=(a,b)=>a.date.localeCompare(b.date)||slotRank(a)-slotRank(b)||(a.ord||0)-(b.ord||0);
+const logsOf=id=>Object.values(S.logs).filter(l=>l.itemId===id).sort(cmpLog);
+function ratioAuto(l){const c=+l.coffeeG,w=+l.waterG||0,i=+l.iceG||0;if(!(c>0)||w+i<=0)return'';return'1:'+Math.round((w+i)/c*10)/10}
+const ratioOf=l=>l.ratio||ratioAuto(l);
+const restAt=(it,date)=>it.roastDate?dayDiff(it.roastDate,date):'';
+
+/* ---------- UI primitives ---------- */
+let toastT;
+function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=h('div',{class:'toast',role:'status'},m);document.body.append(t);clearTimeout(toastT);toastT=setTimeout(()=>t.remove(),2600)}
+function confirmDlg(msg,okLabel){return new Promise(res=>{const done=v=>{sc.remove();res(v)};const sc=h('div',{class:'scrim mid',style:'z-index:80'},h('div',{class:'dlg',role:'alertdialog','aria-label':msg},h('div',null,msg),h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn danger',type:'button',onclick:()=>done(true)},okLabel||'刪除'),h('button',{class:'btn',type:'button',onclick:()=>done(false)},'取消'))));document.body.append(sc);sc.querySelector('.btn.danger').focus()})}
+const sheets=[];
+function openSheet(o){
+  const scrim=h('div',{class:'scrim',style:'z-index:'+(50+sheets.length*2)});
+  const sh=h('section',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':o.title});
+  scrim.append(sh);
+  const rec={scrim,sh,kind:o.kind,build:o.build,title:o.title};
+  scrim.addEventListener('mousedown',e=>{if(e.target===scrim)closeSheet(rec)});
+  document.body.append(scrim);document.body.classList.add('noscroll');
+  sheets.push(rec);fillSheet(rec);
+  const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form')f.focus();
+  return rec;
+}
+function fillSheet(rec){const r=rec.build(rec);if(r===false){closeSheet(rec);return}rec.sh.replaceChildren(...[].concat(r))}
+function closeSheet(rec){rec=rec||sheets[sheets.length-1];if(!rec)return;const i=sheets.indexOf(rec);if(i>=0)sheets.splice(i,1);rec.scrim.remove();if(!sheets.length)document.body.classList.remove('noscroll')}
+function refreshSheets(){sheets.filter(r=>r.kind==='detail').forEach(r=>{const st=r.sh.scrollTop;fillSheet(r);r.sh.scrollTop=st})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheets.length&&!document.querySelector('.scrim.mid'))closeSheet()});
+const head=(rec,title,...acts)=>h('div',{class:'sh-head'},h('button',{class:'btn ghost sm',type:'button',onclick:()=>closeSheet(rec),'aria-label':'關閉'},'← 返回'),h('h2',null,title),acts);
+
+function linkify(text){return String(text||'').split(/(https:\/\/[^\s]+)/).map(p=>/^https:\/\//.test(p)?h('a',{href:p,target:'_blank',rel:'noopener noreferrer'},p):p)}
+function typeChip(t){return h('span',{class:'tchip',style:'--c:'+tcol(t)},(TYPES[t]||TYPES.other).label)}
+function optionsFor(key,preset){return uniq([...(preset||[]),...Object.values(S.items).map(i=>i[key])])}
+function toolOptions(k){const p=prefs();return uniq([p.defaults[k],...p.tools[k],...Object.values(S.logs).map(l=>l[k])])}
+function combo(id,val,opts,ph){return[h('input',{type:'text',id,value:val||'',list:'dl-'+id,autocomplete:'off',placeholder:ph||''}),h('datalist',{id:'dl-'+id},opts.map(o=>h('option',{value:o})))]}
+
+/* ---------- bar ---------- */
+function renderBar(){
+  document.getElementById('tabs').replaceChildren(...TABS.map(([k,l])=>h('button',{class:'tab',type:'button',role:'tab','aria-selected':S.tab===k?'true':'false',onclick:()=>{S.tab=k;S.q='';renderAll()}},l)));
+  document.getElementById('actions').replaceChildren(
+    h('button',{class:'btn primary',type:'button',onclick:()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null})},'＋ 新增紀錄'),
+    h('button',{class:'btn',type:'button','aria-label':'設定',onclick:openSettings},'設定'));
+}
+
+/* ---------- calendar ---------- */
+function groupByDate(){
+  const m={};
+  Object.values(S.logs).forEach(l=>{const it=S.items[l.itemId];if(!it)return;if(S.filter!=='all'&&it.type!==S.filter)return;((m[l.date]=m[l.date]||{})[it.id]=m[l.date][it.id]||{item:it,logs:[]}).logs.push(l)});
+  const out={};for(const d in m)out[d]=Object.values(m[d]).map(g=>({...g,logs:g.logs.sort(cmpLog)})).sort((a,b)=>cmpLog(a.logs[0],b.logs[0]));
+  return out;
+}
+function shiftMonth(n){const[y,m]=S.month.split('-').map(Number);const d=new Date(y,m-1+n,1);S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);renderMain()}
+function logSummary(l){
+  if(l.useBrew===false)return[l.drinkWay].filter(Boolean).join(' · ');
+  return[has(l.grind)&&'研磨 '+l.grind,ratioOf(l),has(l.temp)&&String(l.temp).replace(/（.*$/,'')+(/^\d+$/.test(l.temp)?'℃':'')].filter(Boolean).join(' · ');
+}
+function logRow(l,idx,total){
+  const bits=[l.slot,l.serve&&h('span',{class:'pill'},l.serve)].filter(Boolean);
+  return h('button',{class:'logrow',type:'button',onclick:()=>openLogForm({logId:l.id})},
+    h('span',{class:'lr-top'},idx!=null&&total>1?h('b',{class:'mono'},'#'+idx):null,bits),
+    logSummary(l)?h('span',{class:'lr-sum'},logSummary(l)):null,
+    l.sensory?h('span',{class:'lr-note'},l.sensory):null);
+}
+function dayCard(g){
+  const all=logsOf(g.item.id);
+  return h('article',{class:'card',style:'--c:'+tcol(g.item.type)},
+    h('div',{class:'card-head'},h('div',null,h('button',{class:'card-title',type:'button',onclick:()=>openDetail(g.item.id)},g.item.name),h('div',{class:'ic-line'},typeChip(g.item.type),' 這天 '+g.logs.length+' 筆'+(g.item.type==='bean'?' · 累計 '+all.length+' 次測試':''))),
+      h('button',{class:'btn sm',type:'button',onclick:()=>openDetail(g.item.id)},'打開')),
+    g.logs.map(l=>logRow(l,all.indexOf(l)+1,all.length)));
+}
+function calView(){
+  const[y,m]=S.month.split('-').map(Number);
+  const first=new Date(y,m-1,1),dim=new Date(y,m,0).getDate(),weeks=Math.ceil((first.getDay()+dim)/7);
+  const start=new Date(y,m-1,1-first.getDay()),by=groupByDate(),td=today();
+  const cells=[];
+  for(let i=0;i<weeks*7;i++){
+    const d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i),s=ymd(d),gs=by[s]||[];
+    cells.push(h('button',{class:'cell'+(d.getMonth()!==m-1?' out':'')+(s===td?' today':'')+(s===S.sel?' sel':''),type:'button','aria-label':longDay(s)+(gs.length?'，'+gs.length+' 款':''),'aria-pressed':s===S.sel?'true':'false',onclick:()=>{S.sel=s;if(d.getMonth()!==m-1)S.month=s.slice(0,7);renderMain()}},
+      h('span',{class:'num'},d.getDate()),
+      gs.slice(0,3).map(g=>h('span',{class:'mini',style:'--c:'+tcol(g.item.type)},g.item.name+(g.logs.length>1?' ×'+g.logs.length:''))),
+      gs.length>3?h('span',{class:'more'},'還有 '+(gs.length-3)+' 款'):null,
+      h('span',{class:'dots'},gs.slice(0,4).map(g=>h('i',{class:'dot',style:'--c:'+tcol(g.item.type)})))));
+  }
+  const selGroups=by[S.sel]||[];
+  return h('div',null,
+    h('div',{class:'cal-top'},
+      h('h2',{class:'mono'},y+' 年 '+m+' 月'),
+      h('div',{class:'nav'},h('button',{class:'btn sm',type:'button','aria-label':'上個月',onclick:()=>shiftMonth(-1)},'‹'),h('button',{class:'btn sm',type:'button',onclick:()=>{S.month=td.slice(0,7);S.sel=td;renderMain()}},'今天'),h('button',{class:'btn sm',type:'button','aria-label':'下個月',onclick:()=>shiftMonth(1)},'›')),
+      h('div',{class:'chips',role:'group','aria-label':'篩選'},[['all','全部'],...Object.entries(TYPES).map(([k,v])=>[k,v.label])].map(([k,l])=>h('button',{class:'fchip',type:'button','aria-pressed':S.filter===k?'true':'false',onclick:()=>{S.filter=k;renderMain()}},l)))),
+    h('div',{class:'cal-layout'},
+      h('div',null,h('div',{class:'wd'},WD.map(w=>h('div',null,w))),h('div',{class:'grid7'},cells)),
+      h('aside',{class:'panel'},
+        h('h3',null,h('span',null,longDay(S.sel)),h('button',{class:'btn sm primary',type:'button',onclick:()=>openLogForm({date:S.sel,type:S.filter!=='all'?S.filter:null})},'＋ 這天新增')),
+        selGroups.length?h('div',{class:'stack'},selGroups.map(dayCard)):h('div',{class:'empty'},'這天沒有紀錄'))));
+}
+
+/* ---------- lists ---------- */
+function itemCard(it){
+  const ls=logsOf(it.id),last=ls[ls.length-1];
+  const rest=has(it.restDays)?it.restDays:(it.roastDate?dayDiff(it.roastDate,today()):'');
+  const ppg=it.price>0&&it.weight>0?(it.price/it.weight).toFixed(1):'';
+  return h('button',{class:'icard',type:'button',style:'--c:'+tcol(it.type),onclick:()=>openDetail(it.id)},
+    h('h3',null,it.name),
+    h('div',null,[it.roast&&h('span',{class:'pill'},it.roast),' ',it.process&&h('span',{class:'pill'},it.process)]),
+    it.flavor?h('div',{class:'ic-line'},h('b',null,'風味 '),it.flavor):null,
+    h('div',{class:'ic-line'},[it.roastDate&&'烘焙 '+md(it.roastDate),has(rest)&&'養豆 '+rest+' 天',has(it.price)&&'NT$'+it.price+(has(it.weight)?' / '+it.weight+'g':'')+(ppg?'（'+ppg+'/g）':'')].filter(Boolean).join(' · ')||'尚未填寫基本資料'),
+    h('div',{class:'ic-foot'},h('span',null,ls.length+' 筆紀錄'),h('span',{class:'muted'},last?'最近 '+md(last.date):'尚未喝過')));
+}
+function listView(type){
+  const grid=h('div',{class:'cards'});
+  const fill=()=>{
+    const q=S.q.trim().toLowerCase();
+    const arr=Object.values(S.items).filter(i=>i.type===type&&(!q||[i.name,i.flavor,i.origin,i.maker,i.shop,i.variety].join(' ').toLowerCase().includes(q)))
+      .sort((a,b)=>((logsOf(b.id).slice(-1)[0]||{date:''}).date.localeCompare((logsOf(a.id).slice(-1)[0]||{date:''}).date))||(b.createdAt||0)-(a.createdAt||0));
+    grid.replaceChildren(...(arr.length?arr.map(itemCard):[h('div',{class:'empty',style:'grid-column:1/-1'},h('span',null,q?'找不到符合的咖啡':'還沒有'+TYPES[type].label+'的資料'),h('button',{class:'btn primary',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡'))]));
+  };
+  fill();
+  return h('div',null,h('div',{class:'list-top'},h('h2',null,TYPES[type].label+'（'+Object.values(S.items).filter(i=>i.type===type).length+'）'),
+    h('input',{class:'search',type:'search',id:'q',placeholder:'搜尋名稱、風味、產區…','aria-label':'搜尋',value:S.q,oninput:e=>{S.q=e.target.value;fill()}}),
+    h('button',{class:'btn',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡')),grid);
+}
+function renderMain(){
+  const m=document.getElementById('main');
+  if(!S.ready){m.replaceChildren(h('p',{class:'muted'},'載入中…'));return}
+  const q=document.getElementById('q'),keep=q&&document.activeElement===q;
+  m.replaceChildren(S.tab==='cal'?calView():listView(S.tab));
+  if(keep){const n=document.getElementById('q');n&&n.focus()}
+}
+function renderAll(){renderBar();renderMain();refreshSheets()}
+
+/* ---------- detail ---------- */
+function diffLogs(p,c){
+  if(!p||p.useBrew===false||c.useBrew===false)return[];
+  const o=[],chk=(l,a,b)=>{if(String(a??'')!==String(b??''))o.push(l+' '+(has(a)?a:'—')+' → '+(has(b)?b:'—'))};
+  chk('研磨',p.grind,c.grind);chk('水溫',p.temp,c.temp);chk('粉重',p.coffeeG,c.coffeeG);chk('水量',p.waterG,c.waterG);chk('冰塊',p.iceG,c.iceG);chk('粉水比',ratioOf(p),ratioOf(c));chk('熱冰',p.serve,c.serve);
+  chk('濾杯',p.dripper,c.dripper);chk('手沖壺',p.kettle,c.kettle);chk('磨豆機',p.grinder,c.grinder);
+  if((p.method||'')!==(c.method||''))o.push('沖煮方式不同');
+  return o;
+}
+function subCard(it,l,i,all){
+  const rest=restAt(it,l.date),ps=[];
+  const P=(k,v)=>has(v)&&ps.push(h('span',{class:'p'},h('i',null,k),v));
+  if(l.useBrew!==false){P('研磨',l.grind);P('粉',has(l.coffeeG)?l.coffeeG+'g':'');P('水',has(l.waterG)?l.waterG+'g':'');P('冰',has(l.iceG)?l.iceG+'g':'');P('粉水比',ratioOf(l));P('水溫',l.temp)}
+  const tools=[l.dripper,l.kettle,l.grinder].filter(Boolean).join(' · ');
+  const d=diffLogs(all[i-1],l);
+  return h('article',{class:'sub',style:'--c:'+tcol(it.type)},
+    h('div',{class:'sub-h'},h('span',{class:'n'},'#'+(i+1)),h('span',{class:'d'},md(l.date)+'（'+wdOf(l.date)+'）'),l.slot?h('span',{class:'muted'},l.slot):null,l.serve?h('span',{class:'pill'},l.serve):null,has(rest)&&rest>=0?h('span',{class:'pill'},'養豆 '+rest+' 天'):null,
+      h('button',{class:'btn sm sp',type:'button',onclick:()=>openLogForm({logId:l.id})},'編輯')),
+    ps.length?h('div',{class:'params'},ps):null,
+    l.useBrew!==false&&tools?h('div',{class:'tools'},tools):null,
+    l.useBrew===false&&l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
+    i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
+    l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
+    l.sensory?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},l.sensory)):null,
+    l.refs?h('div',null,h('div',{class:'lbl'},'網路資料'),h('div',{class:'txt'},linkify(l.refs))):null);
+}
+function openDetail(id){
+  openSheet({title:(S.items[id]||{}).name||'',kind:'detail',build:rec=>{
+    const it=S.items[id];if(!it)return false;
+    const ls=logsOf(id),isBean=it.type==='bean';
+    const dd=(k,label,wide)=>{
+      let v=it[k],txt=has(v)?String(v):'',na=!txt;
+      if(k==='restDays'&&!txt&&it.roastDate){txt='約 '+dayDiff(it.roastDate,today())+' 天（依烘焙日自動計算）';na=false}
+      if(k==='price'&&txt&&it.weight>0)txt+='（約 '+(it.price/it.weight).toFixed(2)+' 元/g）';
+      if(['buyDate','roastDate'].includes(k)&&txt)txt=txt.replace(/-/g,'/');
+      return h('div',{class:wide?'w2':''},h('dt',null,label),h('dd',{class:na?'na':''},na?'—':txt));
+    };
+    return[head(rec,it.name,h('button',{class:'btn sm',type:'button',onclick:()=>openItemForm(it)},'編輯咖啡')),
+      h('div',{class:'pad'},
+        h('div',null,typeChip(it.type)),
+        h('dl',{class:'info'},FIELDS.map(f=>dd(f[0],f[1],f[4]))),
+        h('section',null,h('div',{class:'sec-h'},h('h3',null,(isBean?'測試紀錄':'飲用紀錄')+'（'+ls.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({itemId:id,date:today()})},'＋ 新增'+(isBean?'測試':'紀錄'))),
+          ls.length?h('div',{class:'stack'},ls.map((l,i)=>subCard(it,l,i,ls)).reverse()):h('div',{class:'empty'},'還沒有紀錄，新增第一筆吧。')),
+        h('div',null,h('button',{class:'btn danger sm',type:'button',onclick:async()=>{if(await confirmDlg('刪除「'+it.name+'」和它的 '+ls.length+' 筆紀錄？無法復原。')){delItem(id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除這支咖啡')))];
+  }});
+}
+
+/* ---------- forms ---------- */
+function openItemForm(item,opts){
+  opts=opts||{};const isNew=!item,base=item?{...item}:{type:opts.type&&TYPES[opts.type]?opts.type:'bean'};
+  const R={};
+  openSheet({title:isNew?'新增咖啡':'編輯咖啡',kind:'form',build:rec=>{
+    const err=h('p',{class:'err',role:'alert'});
+    R.name=h('input',{type:'text',id:'f-name',value:base.name||'',placeholder:'例：衣索比亞 古吉 水洗',autocomplete:'off'});
+    R.type=selectEl(Object.entries(TYPES).map(([k,v])=>[k,v.label]),base.type,'f-type');
+    const fields=FIELDS.map(([k,l,kind,preset,wide])=>{
+      let inp;
+      if(kind==='combo')inp=combo('f-'+k,base[k],optionsFor(k,preset));
+      else if(kind==='textarea')inp=h('textarea',{id:'f-'+k,value:base[k]||''});
+      else inp=h('input',{type:kind,id:'f-'+k,value:has(base[k])?base[k]:'',inputmode:kind==='number'?'decimal':null,step:kind==='number'?'any':null,autocomplete:'off'});
+      R[k]=Array.isArray(inp)?inp[0]:inp;
+      return h('label',{class:'f'+(wide?' wide':'')},h('span',{class:'fl'},l),inp,k==='restDays'?h('span',{class:'fh'},'留空會依烘焙日自動計算'):null);
+    });
+    const save=()=>{
+      const name=R.name.value.trim();if(!name){err.textContent='請輸入咖啡名稱。';R.name.focus();return}
+      const o={...base,name,type:R.type.value};
+      FIELDS.forEach(([k,,kind])=>{const v=R[k].value.trim();o[k]=kind==='number'?(v===''||isNaN(+v)?'':+v):v});
+      if(isNew){o.id=uid();o.createdAt=Date.now()}
+      putItem(o);closeSheet(rec);renderAll();toast('已儲存');
+      if(opts.after)opts.after(o);
+    };
+    return[head(rec,isNew?'新增咖啡':'編輯咖啡'),
+      h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
+        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'名稱'),R.name),h('label',{class:'f'},h('span',{class:'fl'},'類型'),R.type)),
+        h('div',{class:'fgrid'},fields),err,
+        h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消')))];
+  }});
+}
+
+function openLogForm(o){
+  o=o||{};
+  const ex=o.logId?S.logs[o.logId]:null;
+  if(o.logId&&!ex)return;
+  const items=Object.values(S.items);
+  if(!ex&&!items.length&&!o.itemId){openItemForm(null,{type:o.type||'bean',after:it=>openLogForm({...o,itemId:it.id})});toast('先建立一支咖啡，再記錄喝的紀錄');return}
+  const R={};
+  openSheet({title:ex?'編輯紀錄':'新增紀錄',kind:'form',build:rec=>{
+    const err=h('p',{class:'err',role:'alert'}),note=h('div',{class:'note-ok',hidden:true});
+    const itemOpts=items.filter(i=>!o.type||i.type===o.type||i.id===(ex&&ex.itemId)||i.id===o.itemId).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+    const allOpts=(itemOpts.length?itemOpts:items);
+    R.itemId=selectEl([...allOpts.map(i=>[i.id,'['+TYPES[i.type].label+'] '+i.name]),['__new','＋ 新增咖啡…']],ex?ex.itemId:(o.itemId||allOpts[0].id),'f-item');
+    R.date=h('input',{type:'date',id:'f-date',value:ex?ex.date:(o.date||today())});
+    R.slot=selectEl([['','不指定'],...SLOTS.map(s=>[s,s])],ex?ex.slot||'':'','f-slot');
+    R.serve=h('input',{type:'text',id:'f-serve',list:'dl-serve',value:'',placeholder:'熱 / 冰',autocomplete:'off'});
+    const serveDl=h('datalist',{id:'dl-serve'},['熱','冰','常溫'].map(x=>h('option',{value:x})));
+    R.useBrew=h('input',{type:'checkbox',id:'f-usebrew'});
+    const tools=TOOLK.map(([k,l])=>{const c=combo('f-'+k,'',toolOptions(k));R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},l),c)});
+    const num=(k,l,ph)=>{R[k]=h('input',{type:'number',id:'f-'+k,inputmode:'decimal',step:'any',placeholder:ph||''});return h('label',{class:'f'},h('span',{class:'fl'},l),R[k])};
+    const ratioHint=h('span',{class:'fh'},'');
+    R.ratio=h('input',{type:'text',id:'f-ratio',placeholder:'留空自動計算',autocomplete:'off'});
+    R.grind=h('input',{type:'text',id:'f-grind',placeholder:'例：ZP-6 4.5',autocomplete:'off'});
+    R.temp=h('input',{type:'text',id:'f-temp',placeholder:'例：92',autocomplete:'off'});
+    R.method=h('textarea',{id:'f-method',placeholder:'例：三段式沖煮（40-170-300），悶蒸 30 秒，水柱放大'});
+    R.sensory=h('textarea',{id:'f-sensory',placeholder:'香氣、酸甜苦、口感、冷掉之後的變化、誰一起喝…'});
+    R.refs=h('textarea',{id:'f-refs',placeholder:'參考的網址、影片、別人的配方（https 網址會變成連結）'});
+    const dw=combo('f-drinkWay','',optionsFor('drinkWay',FIELDS.find(f=>f[0]==='drinkWay')[3]));R.drinkWay=dw[0];
+    const brew=h('div',{class:'brew'},
+      h('div',{class:'fgrid'},tools),
+      h('div',{class:'fgrid'},num('coffeeG','粉重（g）'),num('waterG','水量（g）'),num('iceG','冰塊（g）','冰手沖才填'),h('label',{class:'f'},h('span',{class:'fl'},'粉水比'),R.ratio,ratioHint),h('label',{class:'f'},h('span',{class:'fl'},'研磨度'),R.grind),h('label',{class:'f'},h('span',{class:'fl'},'水溫（℃）'),R.temp)),
+      h('label',{class:'f'},h('span',{class:'fl'},'沖煮方式'),R.method));
+    const plain=h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw);
+    const sync=()=>{brew.hidden=!R.useBrew.checked;plain.hidden=R.useBrew.checked;const a=ratioAuto({coffeeG:R.coffeeG.value,waterG:R.waterG.value,iceG:R.iceG.value});ratioHint.textContent=a?'自動：'+a+'（（水＋冰）÷ 粉）':''};
+    const fill=(src,keepAll)=>{
+      ['dripper','kettle','grinder','grind','temp','method','sensory','refs','serve','drinkWay','ratio','coffeeG','waterG','iceG'].forEach(k=>{R[k].value=has(src[k])?src[k]:''});
+      R.useBrew.checked=src.useBrew!==false;sync();
+    };
+    const prefill=()=>{
+      const id=R.itemId.value,it=S.items[id];if(!it)return;
+      const prev=logsOf(id).slice(-1)[0],p=prefs().defaults;
+      if(prev){fill({...prev,sensory:'',refs:'',useBrew:prev.useBrew});note.hidden=false;note.textContent='已帶入上一次（#'+logsOf(id).length+'，'+md(prev.date)+'）的參數，改你想測試的就好。感官筆記請重新寫。'}
+      else{fill({dripper:p.dripper,kettle:p.kettle,grinder:p.grinder,useBrew:it.type==='bean',drinkWay:it.drinkWay});note.hidden=true}
+    };
+    if(ex)fill(ex);else prefill();
+    ['coffeeG','waterG','iceG'].forEach(k=>R[k].addEventListener('input',sync));
+    R.useBrew.addEventListener('change',sync);
+    R.itemId.addEventListener('change',()=>{
+      if(R.itemId.value==='__new'){const cur=R.itemId.value;R.itemId.value=allOpts[0].id;openItemForm(null,{type:o.type||'bean',after:it=>{closeSheet(rec);openLogForm({...o,logId:null,itemId:it.id})}});return}
+      if(!ex)prefill();
+    });
+    const save=()=>{
+      if(!R.date.value){err.textContent='請選擇日期。';R.date.focus();return}
+      const id=R.itemId.value;if(!S.items[id]){err.textContent='請選擇咖啡。';return}
+      const use=R.useBrew.checked;
+      const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:R.sensory.value.trim(),refs:R.refs.value.trim(),ord:ex&&ex.ord?ex.ord:Date.now()};
+      if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});l.drinkWay=''}
+      else{l.drinkWay=R.drinkWay.value.trim()}
+      const p=prefs();let changed=false;
+      if(use)TOOLK.forEach(([k])=>{if(l[k]&&!p.tools[k].includes(l[k])){p.tools[k].push(l[k]);changed=true}});
+      if(changed)putPrefs(p);
+      putLog(l);S.sel=l.date;S.month=l.date.slice(0,7);
+      closeSheet(rec);renderAll();toast('已儲存');
+    };
+    return[head(rec,ex?'編輯紀錄':'新增紀錄'),
+      h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
+        note,
+        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve,serveDl)),
+        h('label',{class:'chk',for:'f-usebrew'},R.useBrew,'記錄手沖參數'),
+        brew,plain,
+        h('label',{class:'f'},h('span',{class:'fl'},'感官筆記'),R.sensory),
+        h('label',{class:'f'},h('span',{class:'fl'},'網路資料'),R.refs),
+        err,
+        h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消'),
+          ex?h('button',{class:'btn danger sp',type:'button',onclick:async()=>{if(await confirmDlg('刪除這筆紀錄？')){delLog(ex.id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除'):null))];
+  }});
+  // serve value must be set after build (field created inside build)
+  const top=sheets[sheets.length-1];if(top&&ex){const s=top.sh.querySelector('#f-serve');if(s)s.value=ex.serve||''}
+  else if(top){const prev=o.itemId?logsOf(o.itemId).slice(-1)[0]:null;const s=top.sh.querySelector('#f-serve');if(s&&!s.value&&prev)s.value=prev.serve||''}
+}
+
+/* ---------- settings ---------- */
+function openSettings(){
+  openSheet({title:'設定',kind:'form',build:rec=>{
+    const p=prefs(),R={};
+    const tl=TOOLK.map(([k,l])=>{const c=combo('s-'+k,p.defaults[k],toolOptions(k));R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},'預設'+l),c)});
+    const ta=h('textarea',{class:'backup',id:'s-backup',placeholder:'按「產生備份」後，這裡會出現全部資料的 JSON。要匯入時貼上 JSON 再按「匯入」。'});
+    return[head(rec,'設定'),h('div',{class:'pad form'},
+      h('section',{class:'form'},h('h3',{style:'margin:0'},'預設工具'),h('p',{class:'muted',style:'margin:0'},'新增手沖紀錄時會先帶入這些工具，每次都能改。輸入新名字並儲存後，之後也會出現在下拉選單。'),h('div',{class:'fgrid'},tl),
+        h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'button',onclick:()=>{const n=prefs();TOOLK.forEach(([k])=>{const v=R[k].value.trim();if(v){n.defaults[k]=v;if(!n.tools[k].includes(v))n.tools[k].push(v)}});putPrefs(n);toast('已儲存預設工具')}},'儲存預設工具'))),
+      h('section',{class:'form'},h('h3',{style:'margin:0'},'備份與匯入'),h('p',{class:'muted',style:'margin:0'},'資料已存在雲端。想另外留一份，可以產生備份後複製貼到筆記。'),ta,
+        h('div',{class:'actions',style:'position:static;border:0;padding:0'},
+          h('button',{class:'btn',type:'button',onclick:()=>{ta.value=JSON.stringify({v:1,items:S.items,logs:S.logs,prefs:S.prefs},null,1);ta.select();try{navigator.clipboard.writeText(ta.value).then(()=>toast('已複製備份'),()=>toast('請手動複製文字框內容'))}catch(e){toast('請手動複製文字框內容')}}},'產生備份'),
+          h('button',{class:'btn',type:'button',onclick:async()=>{
+            let d;try{d=JSON.parse(ta.value)}catch(e){toast('格式不正確，無法讀取 JSON');return}
+            if(!d||typeof d.items!=='object'||typeof d.logs!=='object'){toast('找不到 items 與 logs');return}
+            const ni=Object.keys(d.items).length,nl=Object.keys(d.logs).length;
+            if(!await confirmDlg('匯入 '+ni+' 支咖啡、'+nl+' 筆紀錄？同編號的資料會被覆蓋。','匯入'))return;
+            Object.values(d.items).forEach(x=>x&&x.id&&putItem(x));Object.values(d.logs).forEach(x=>x&&x.id&&putLog(x));if(d.prefs)putPrefs(d.prefs);renderAll();toast('已匯入');
+          }},'匯入')))) ];
+  }});
+}
+
+/* ---------- cloud storage (passcode-protected /api/docs) ---------- */
+let PASS='';
+const getPass=()=>{try{return localStorage.getItem('coffee-pass')||PASS}catch(e){return PASS}};
+const setPass=v=>{PASS=v;try{localStorage.setItem('coffee-pass',v)}catch(e){}};
+async function call(method,qs,body){
+  const r=await fetch('/api/docs'+qs,{method,headers:{'content-type':'application/json','x-passcode':getPass()},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){const e=new Error('通行碼不正確或已失效，請重新整理頁面。');e.code=401;throw e}
+  if(!r.ok)throw new Error('伺服器錯誤 '+r.status);
+  return r.status===204?null:r.json();
+}
+function askPass(msg){
+  return new Promise(res=>{
+    const inp=h('input',{type:'password',id:'pass',autocomplete:'current-password',placeholder:'通行碼'});
+    const done=v=>{sc.remove();res(v)};
+    const sc=h('div',{class:'scrim mid',style:'z-index:90'},h('form',{class:'dlg',onsubmit:e=>{e.preventDefault();done(inp.value.trim())}},
+      h('b',null,'咖啡紀錄本'),h('div',{class:'muted'},msg),h('label',{class:'f'},h('span',{class:'fl'},'通行碼'),inp),
+      h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'submit'},'進入'),h('button',{class:'btn',type:'button',onclick:()=>done('')},'先用這個瀏覽器暫存'))));
+    document.body.append(sc);inp.focus();
+  });
+}
+async function makeHttpDb(){
+  for(let i=0;i<5;i++){
+    try{await call('GET','?collection=coffeeSettings');break}
+    catch(e){
+      if(e.code!==401)return null;
+      const v=await askPass(i?'通行碼不正確，請再試一次。':'請輸入通行碼。');
+      if(!v)return null;
+      setPass(v);
+      if(i===4)return null;
+    }
+  }
+  const subs={};
+  const pull=async name=>{
+    const rows=await call('GET','?collection='+name);
+    const snap={docs:rows.map(r=>({id:r.id,data:()=>r.data}))};
+    (subs[name]||[]).forEach(s=>s.cb(snap));
+  };
+  const pullAll=()=>Object.keys(subs).forEach(n=>pull(n).catch(()=>{}));
+  setInterval(()=>{if(document.visibilityState==='visible')pullAll()},20000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullAll()});
+  return{
+    collection:name=>({onSnapshot:(cb,err)=>{(subs[name]=subs[name]||[]).push({cb,err});pull(name).catch(e=>err&&err(e))}}),
+    doc:path=>{
+      const[col,id]=path.split('/');
+      const qs='?collection='+col+'&id='+encodeURIComponent(id);
+      return{
+        set:obj=>call('PUT',qs,obj).then(()=>pull(col)),
+        delete:()=>call('DELETE',qs).then(()=>pull(col))
+      };
+    }
+  };
+}
+
+/* ---------- start ---------- */
+function startLocal(msg){
+  if(S.mode==='local'&&S.ready)return;
+  S.mode='local';DB=null;
+  const d=loadLocal()||{items:{},logs:{}};
+  S.items=d.items||{};S.logs=d.logs||{};S.prefs=d.prefs||null;S.ready=true;renderAll();
+  if(msg)toast(msg);
+}
+async function init(){
+  renderAll();
+  let db=null;
+  try{db=await makeHttpDb()}catch(e){db=null}
+  if(!db){startLocal('連不上雲端資料庫，暫時存在這個瀏覽器。');return}
+  DB=db;S.mode='db';
+  const got={i:false,l:false};
+  const timer=setTimeout(()=>{if(!(got.i&&got.l))startLocal('雲端資料庫沒有回應，先用這個瀏覽器的暫存資料。')},12000);
+  const upd=()=>{if(S.mode!=='db')return;if(got.i&&got.l&&!S.ready){S.ready=true;clearTimeout(timer)}renderAll()};
+  const bad=()=>{if(!S.ready)startLocal('讀取雲端資料失敗，先用暫存資料。')};
+  db.collection('coffeeItems').onSnapshot(s=>{if(S.mode!=='db')return;S.items={};s.docs.forEach(d=>{S.items[d.id]={...d.data(),id:d.id}});got.i=true;upd()},bad);
+  db.collection('coffeeLogs').onSnapshot(s=>{if(S.mode!=='db')return;S.logs={};s.docs.forEach(d=>{S.logs[d.id]={...d.data(),id:d.id}});got.l=true;upd()},bad);
+  db.collection('coffeeSettings').onSnapshot(s=>{if(S.mode!=='db')return;const d=s.docs.find(x=>x.id==='prefs');S.prefs=d?d.data():null;if(S.ready)renderAll()},()=>{});
+}
+function boot(d){
+  if(d&&d.tab)S.tab=d.tab;if(d&&d.month)S.month=d.month;if(d&&d.sel)S.sel=d.sel;if(d&&d.filter)S.filter=d.filter;
+  init();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({tab:S.tab,month:S.month,sel:S.sel,filter:S.filter}));
+if(hot&&hot.ready)hot.ready(boot);else boot((hot&&hot.data)||{});
+})();
+</script>
+</body>
+</html>

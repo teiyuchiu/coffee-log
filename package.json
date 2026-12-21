@@ -1,0 +1,7 @@
+{
+  "name": "coffee-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal coffee brewing log (calendar, beans, brew tests)",
+  "engines": { "node": ">=18" }
+}
