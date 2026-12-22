@@ -104,6 +104,10 @@ alter table public.coffees  enable row level security;
 alter table public.brews    enable row level security;
 alter table public.settings enable row level security;
 
+-- ============ 5b. 只讓伺服器用的 service_role 角色存取（新專案不會自動授權）============
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.coffees, public.brews, public.settings to service_role;
+
 -- ============ 6. 若之前跑過舊版的 docs 表，把資料搬過來 ============
 do $$
 begin
