@@ -556,6 +556,8 @@ async function makeHttpDb(){
     }
   }
   const subs={};
+  let Q=Promise.resolve();
+  const enqueue=fn=>{const p=Q.then(fn);Q=p.catch(()=>{});return p};
   const pull=async name=>{
     const rows=await call('GET','?collection='+name);
     const snap={docs:rows.map(r=>({id:r.id,data:()=>r.data}))};
@@ -570,8 +572,8 @@ async function makeHttpDb(){
       const[col,id]=path.split('/');
       const qs='?collection='+col+'&id='+encodeURIComponent(id);
       return{
-        set:obj=>call('PUT',qs,obj).then(()=>pull(col)),
-        delete:()=>call('DELETE',qs).then(()=>pull(col))
+        set:obj=>enqueue(()=>call('PUT',qs,obj)).then(()=>pull(col)),
+        delete:()=>enqueue(()=>call('DELETE',qs)).then(()=>pull(col))
       };
     }
   };

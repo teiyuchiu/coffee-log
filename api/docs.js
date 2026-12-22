@@ -1,9 +1,34 @@
-// Vercel serverless function: a tiny passcode-protected key/value API in front of Supabase.
+// Vercel serverless function: passcode-protected API in front of Supabase tables.
+// The web page sends/receives camelCase JSON; this file maps it to the real columns.
 // Env vars: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APP_PASSCODE
 const crypto = require('crypto');
 
-const COLLECTIONS = new Set(['coffeeItems', 'coffeeLogs', 'coffeeSettings']);
+// [jsonKey, column, kind]
+const COFFEE = [
+  ['id', 'id', 'text'], ['name', 'name', 'text'], ['type', 'type', 'text'],
+  ['buyForm', 'buy_form', 'text'], ['buyDate', 'buy_date', 'date'], ['roastDate', 'roast_date', 'date'],
+  ['restDays', 'rest_days', 'num'], ['price', 'price', 'num'], ['weight', 'weight', 'num'],
+  ['process', 'process', 'text'], ['roast', 'roast', 'text'], ['maker', 'maker', 'text'],
+  ['flavor', 'flavor', 'text'], ['note', 'note', 'text'], ['variety', 'variety', 'text'],
+  ['origin', 'origin', 'text'], ['altitude', 'altitude', 'text'], ['drinkWay', 'drink_way', 'text'],
+  ['shop', 'shop', 'text'], ['createdAt', 'created_ms', 'int'],
+];
+const BREW = [
+  ['id', 'id', 'text'], ['itemId', 'coffee_id', 'text'], ['date', 'date', 'date'],
+  ['slot', 'slot', 'text'], ['serve', 'serve', 'text'], ['useBrew', 'use_brew', 'bool'],
+  ['dripper', 'dripper', 'text'], ['kettle', 'kettle', 'text'], ['grinder', 'grinder', 'text'],
+  ['coffeeG', 'coffee_g', 'num'], ['waterG', 'water_g', 'num'], ['iceG', 'ice_g', 'num'],
+  ['ratio', 'ratio', 'text'], ['grind', 'grind', 'text'], ['temp', 'temp', 'text'],
+  ['method', 'method', 'text'], ['sensory', 'sensory', 'text'], ['refs', 'refs', 'text'],
+  ['drinkWay', 'drink_way', 'text'], ['ord', 'ord', 'int'],
+];
+const TABLES = {
+  coffeeItems: { table: 'coffees', map: COFFEE, key: 'id' },
+  coffeeLogs: { table: 'brews', map: BREW, key: 'id' },
+  coffeeSettings: { table: 'settings', map: null, key: 'key' },
+};
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_BODY = 200 * 1024;
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -13,15 +38,42 @@ function passOk(given) {
   return crypto.timingSafeEqual(sha(given), sha(want));
 }
 
-async function sb(path, init) {
+function toRow(obj, map) {
+  const row = {};
+  for (const [k, col, kind] of map) {
+    let v = obj[k];
+    if (v === undefined || v === null || v === '') { row[col] = kind === 'bool' ? true : null; continue; }
+    if (kind === 'num') { v = Number(v); row[col] = Number.isFinite(v) ? v : null; }
+    else if (kind === 'int') { v = Math.trunc(Number(v)); row[col] = Number.isFinite(v) ? v : null; }
+    else if (kind === 'date') row[col] = DATE_RE.test(String(v)) ? String(v) : null;
+    else if (kind === 'bool') row[col] = v === true || v === 'true';
+    else row[col] = String(v);
+  }
+  return row;
+}
+function fromRow(row, map) {
+  const o = {};
+  for (const [k, col, kind] of map) {
+    const v = row[col];
+    o[k] = v === null || v === undefined ? (kind === 'bool' ? true : '') : (kind === 'num' || kind === 'int') ? Number(v) : v;
+  }
+  return o;
+}
+
+async function sb(table, path, init) {
   const base = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) throw new Error('missing Supabase env vars');
-  const r = await fetch(base.replace(/\/$/, '') + '/rest/v1/docs' + path, {
+  const r = await fetch(base.replace(/\/$/, '') + '/rest/v1/' + table + path, {
     ...init,
     headers: { apikey: key, Authorization: 'Bearer ' + key, 'content-type': 'application/json', ...(init && init.headers) },
   });
-  if (!r.ok) throw new Error('supabase ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  if (!r.ok) {
+    const t = (await r.text()).slice(0, 300);
+    const e = new Error('supabase ' + r.status + ' ' + t);
+    e.status = r.status;
+    throw e;
+  }
   return r;
 }
 
@@ -33,30 +85,43 @@ module.exports = async (req, res) => {
       await new Promise((r) => setTimeout(r, 500));
       return res.status(401).json({ error: 'unauthorized' });
     }
-    const collection = String((req.query && req.query.collection) || '');
-    if (!COLLECTIONS.has(collection)) return res.status(400).json({ error: 'bad collection' });
+    const cfg = TABLES[String((req.query && req.query.collection) || '')];
+    if (!cfg) return res.status(400).json({ error: 'bad collection' });
 
     if (req.method === 'GET') {
-      const r = await sb('?select=id,data&collection=eq.' + encodeURIComponent(collection) + '&limit=5000');
-      return res.status(200).json(await r.json());
+      const r = await sb(cfg.table, '?select=*&limit=5000');
+      const rows = await r.json();
+      return res.status(200).json(rows.map((row) => cfg.map
+        ? { id: row[cfg.key], data: fromRow(row, cfg.map) }
+        : { id: row.key, data: row.data }));
     }
 
     const id = String((req.query && req.query.id) || '');
     if (!ID_RE.test(id)) return res.status(400).json({ error: 'bad id' });
 
     if (req.method === 'PUT') {
-      const data = req.body && typeof req.body === 'object' ? req.body : null;
-      if (!data || Array.isArray(data) || JSON.stringify(data).length > MAX_BODY) return res.status(400).json({ error: 'bad body' });
-      await sb('?on_conflict=collection,id', {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
+      if (!body || JSON.stringify(body).length > MAX_BODY) return res.status(400).json({ error: 'bad body' });
+      let row;
+      if (cfg.map) {
+        row = toRow({ ...body, id }, cfg.map);
+        if (cfg.table === 'coffees' && !row.name) return res.status(400).json({ error: 'name required' });
+        if (cfg.table === 'coffees' && !['bean', 'can', 'drip', 'other'].includes(row.type)) row.type = 'other';
+        if (cfg.table === 'brews' && (!row.date || !row.coffee_id)) return res.status(400).json({ error: 'date and coffee required' });
+      } else {
+        row = { key: id, data: body };
+      }
+      row.updated_at = new Date().toISOString();
+      await sb(cfg.table, '?on_conflict=' + cfg.key, {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify([{ collection, id, data, updated_at: new Date().toISOString() }]),
+        body: JSON.stringify([row]),
       });
       return res.status(204).end();
     }
 
     if (req.method === 'DELETE') {
-      await sb('?collection=eq.' + encodeURIComponent(collection) + '&id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      await sb(cfg.table, '?' + cfg.key + '=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
       return res.status(204).end();
     }
 
