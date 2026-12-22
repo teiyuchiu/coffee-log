@@ -8,7 +8,7 @@ const COFFEE = [
   ['id', 'id', 'text'], ['name', 'name', 'text'], ['type', 'type', 'text'],
   ['buyForm', 'buy_form', 'text'], ['buyDate', 'buy_date', 'date'], ['roastDate', 'roast_date', 'date'],
   ['restDays', 'rest_days', 'num'], ['price', 'price', 'num'], ['weight', 'weight', 'num'],
-  ['process', 'process', 'text'], ['roast', 'roast', 'text'], ['maker', 'maker', 'text'],
+  ['process', 'process', 'text'], ['roast', 'roast', 'text'], ['maker', 'maker', 'text'], ['estate', 'estate', 'text'],
   ['flavor', 'flavor', 'text'], ['note', 'note', 'text'], ['variety', 'variety', 'text'],
   ['origin', 'origin', 'text'], ['altitude', 'altitude', 'text'], ['drinkWay', 'drink_way', 'text'],
   ['shop', 'shop', 'text'], ['refs', 'refs', 'text'], ['createdAt', 'created_ms', 'int'],

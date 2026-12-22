@@ -14,7 +14,8 @@ create table if not exists public.coffees (
   weight      numeric,   -- 重量（g）
   process     text,      -- 處理法
   roast       text,      -- 烘焙度
-  maker       text,      -- 製造商/莊園
+  maker       text,      -- 製造商（烘豆商／品牌）
+  estate      text,      -- 莊園（生產者）
   flavor      text,      -- 風味
   note        text,      -- 備註
   variety     text,      -- 品種
@@ -68,6 +69,7 @@ create table if not exists public.settings (
 
 -- ============ 3.5 升級：網路資料搬到 coffees（可重複執行）============
 alter table public.coffees add column if not exists refs text;
+alter table public.coffees add column if not exists estate text;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
@@ -85,7 +87,8 @@ comment on column public.coffees.price      is '價格（元）';
 comment on column public.coffees.weight     is '重量（g）';
 comment on column public.coffees.process    is '處理法';
 comment on column public.coffees.roast      is '烘焙度';
-comment on column public.coffees.maker      is '製造商/莊園';
+comment on column public.coffees.maker      is '製造商（烘豆商／品牌）';
+comment on column public.coffees.estate     is '莊園（生產者）';
 comment on column public.coffees.flavor     is '風味';
 comment on column public.coffees.note       is '備註';
 comment on column public.coffees.variety    is '品種';
