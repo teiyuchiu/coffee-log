@@ -419,12 +419,23 @@ function openDetail(id){
       if(['buyDate','roastDate'].includes(k)&&txt)txt=txt.replace(/-/g,'/');
       return h('div',{class:wide?'w2':''},h('dt',null,label),h('dd',{class:na?'na':''},na?'—':(k==='refs'?linkify(txt):txt)));
     };
+    const NOWAY='（未填）',wayOf=l=>(l.drinkWay||'').trim()||NOWAY;
+    const ways=uniq(ls.map(wayOf));let fw='all';
+    const listBox=h('div',{class:'stack'});
+    const waysBar=h('div',{class:'chips',role:'group','aria-label':'依飲用方式篩選',style:'margin:0 0 10px'});
+    const drawList=()=>{
+      const rows=ls.map((l,i)=>[l,i]).filter(([l])=>fw==='all'||wayOf(l)===fw).map(([l,i])=>subCard(it,l,i,ls)).reverse();
+      listBox.replaceChildren(...(rows.length?rows:[h('div',{class:'empty'},ls.length?'這個飲用方式還沒有紀錄。':'還沒有紀錄，新增第一筆吧。')]));
+      waysBar.replaceChildren(...[['all','全部（'+ls.length+'）'],...ways.map(w=>[w,w+'（'+ls.filter(l=>wayOf(l)===w).length+'）'])].map(([k,l])=>h('button',{class:'fchip',type:'button','aria-pressed':fw===k?'true':'false',onclick:()=>{fw=k;drawList()}},l)));
+      waysBar.hidden=ways.length<2;
+    };
+    drawList();
     return[head(rec,it.name,h('button',{class:'btn sm',type:'button',onclick:()=>openItemForm(it)},'編輯咖啡')),
       h('div',{class:'pad'},
         h('div',null,typeChip(it.type)),
         h('dl',{class:'info'},FIELDS.map(f=>dd(f[0],f[1],f[4]))),
         h('section',null,h('div',{class:'sec-h'},h('h3',null,(isBean?'測試紀錄':'飲用紀錄')+'（'+ls.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({itemId:id,date:today()})},'＋ 新增'+(isBean?'測試':'紀錄'))),
-          ls.length?h('div',{class:'stack'},ls.map((l,i)=>subCard(it,l,i,ls)).reverse()):h('div',{class:'empty'},'還沒有紀錄，新增第一筆吧。')),
+          waysBar,listBox),
         h('div',null,h('button',{class:'btn danger sm',type:'button',onclick:async()=>{if(await confirmDlg('刪除「'+it.name+'」和它的 '+ls.length+' 筆紀錄？無法復原。')){delItem(id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除這支咖啡')))];
   }});
 }
