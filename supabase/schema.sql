@@ -14,7 +14,7 @@ create table if not exists public.coffees (
   weight      numeric,   -- 重量（g）
   process     text,      -- 處理法
   roast       text,      -- 烘焙度
-  maker       text,      -- 製造商
+  maker       text,      -- 製造商/莊園
   flavor      text,      -- 風味
   note        text,      -- 備註
   variety     text,      -- 品種
@@ -22,6 +22,7 @@ create table if not exists public.coffees (
   altitude    text,      -- 海拔
   drink_way   text,      -- 飲用方式
   shop        text,      -- 店家
+  refs        text,      -- 網路資料
   created_ms  bigint,
   updated_at  timestamptz not null default now()
 );
@@ -65,6 +66,14 @@ create table if not exists public.settings (
   updated_at  timestamptz not null default now()
 );
 
+-- ============ 3.5 升級：網路資料搬到 coffees（可重複執行）============
+alter table public.coffees add column if not exists refs text;
+update public.coffees c
+   set refs = sub.r
+  from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
+         where refs is not null and refs <> '' group by coffee_id) sub
+ where c.id = sub.coffee_id and (c.refs is null or c.refs = '');
+
 -- ============ 4. 欄位中文說明（在 Table Editor 看得到）============
 comment on table public.coffees is '咖啡（豆子／咖啡廳／濾掛）';
 comment on table public.brews   is '每次飲用／沖煮紀錄';
@@ -76,7 +85,7 @@ comment on column public.coffees.price      is '價格（元）';
 comment on column public.coffees.weight     is '重量（g）';
 comment on column public.coffees.process    is '處理法';
 comment on column public.coffees.roast      is '烘焙度';
-comment on column public.coffees.maker      is '製造商';
+comment on column public.coffees.maker      is '製造商/莊園';
 comment on column public.coffees.flavor     is '風味';
 comment on column public.coffees.note       is '備註';
 comment on column public.coffees.variety    is '品種';
@@ -84,6 +93,7 @@ comment on column public.coffees.origin     is '產區';
 comment on column public.coffees.altitude   is '海拔';
 comment on column public.coffees.drink_way  is '飲用方式';
 comment on column public.coffees.shop       is '店家';
+comment on column public.coffees.refs       is '網路資料';
 comment on column public.brews.date         is '飲用日期';
 comment on column public.brews.dripper      is '濾杯';
 comment on column public.brews.kettle       is '手沖壺';
@@ -96,7 +106,7 @@ comment on column public.brews.grind        is '研磨度';
 comment on column public.brews.temp         is '水溫';
 comment on column public.brews.method       is '沖煮方式';
 comment on column public.brews.sensory      is '感官筆記';
-comment on column public.brews.refs         is '網路資料';
+comment on column public.brews.refs         is '（舊）網路資料，已搬到 coffees.refs';
 
 -- ============ 5. 安全：開啟 RLS 且不設任何 policy ============
 -- 公開的 anon key 讀不到任何東西，只有伺服器（service role key）能存取。
