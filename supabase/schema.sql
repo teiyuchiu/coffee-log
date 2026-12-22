@@ -24,6 +24,7 @@ create table if not exists public.coffees (
   drink_way   text,      -- 飲用方式
   shop        text,      -- 店家
   refs        text,      -- 網路資料
+  finished_date date,    -- 完豆日（有值＝已喝完）
   created_ms  bigint,
   updated_at  timestamptz not null default now()
 );
@@ -72,6 +73,7 @@ create table if not exists public.settings (
 alter table public.coffees add column if not exists refs text;
 alter table public.coffees add column if not exists estate text;
 alter table public.brews add column if not exists sensory_from text;
+alter table public.coffees add column if not exists finished_date date;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
@@ -98,6 +100,7 @@ comment on column public.coffees.origin     is '產區';
 comment on column public.coffees.altitude   is '海拔';
 comment on column public.coffees.drink_way  is '飲用方式';
 comment on column public.coffees.shop       is '店家';
+comment on column public.coffees.finished_date is '完豆日（有值＝已喝完）';
 comment on column public.coffees.refs       is '網路資料';
 comment on column public.brews.date         is '飲用日期';
 comment on column public.brews.dripper      is '濾杯';

@@ -11,7 +11,7 @@ const COFFEE = [
   ['process', 'process', 'text'], ['roast', 'roast', 'text'], ['maker', 'maker', 'text'], ['estate', 'estate', 'text'],
   ['flavor', 'flavor', 'text'], ['note', 'note', 'text'], ['variety', 'variety', 'text'],
   ['origin', 'origin', 'text'], ['altitude', 'altitude', 'text'], ['drinkWay', 'drink_way', 'text'],
-  ['shop', 'shop', 'text'], ['refs', 'refs', 'text'], ['createdAt', 'created_ms', 'int'],
+  ['shop', 'shop', 'text'], ['refs', 'refs', 'text'], ['finishedDate', 'finished_date', 'date'], ['createdAt', 'created_ms', 'int'],
 ];
 const BREW = [
   ['id', 'id', 'text'], ['itemId', 'coffee_id', 'text'], ['date', 'date', 'date'],
