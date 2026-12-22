@@ -169,7 +169,6 @@ const FIELDS=[
  ['roast','烘焙度','combo',['極淺焙','淺焙','淺中焙','中焙','中深焙','深焙']],
  ['maker','製造商','text'],
  ['shop','店家','text'],
- ['drinkWay','飲用方式','combo',['手沖','冰手沖','義式','冷萃','濾掛','即溶','加牛奶']],
  ['flavor','風味','text'],
  ['note','備註','textarea',[],true],
  ['variety','品種','combo',['Geisha 藝伎','Bourbon 波旁','Typica 鐵比卡','Caturra 卡杜拉','Catuai 卡圖艾','SL28','SL34','Pacamara 帕卡馬拉','Heirloom 原生種','74110','74158','Castillo 卡斯提優']],
@@ -248,10 +247,11 @@ const head=(rec,title,...acts)=>h('div',{class:'sh-head'},h('button',{class:'btn
 function linkify(text){return String(text||'').split(/(https:\/\/[^\s]+)/).map(p=>/^https:\/\//.test(p)?h('a',{href:p,target:'_blank',rel:'noopener noreferrer'},p):p)}
 function typeChip(t){return h('span',{class:'tchip',style:'--c:'+tcol(t)},(TYPES[t]||TYPES.other).label)}
 /* dropdowns: pick an option, or add a new one at the bottom (saved to the settings table, row "options") */
-const OPT_LABELS={serve:'熱／冰',slot:'時段',dripper:'濾杯',kettle:'手沖壺',grinder:'磨豆機'};
+const OPT_LABELS={drinkWay:'飲用方式',serve:'熱／冰',slot:'時段',dripper:'濾杯',kettle:'手沖壺',grinder:'磨豆機'};
 const optLabel=k=>OPT_LABELS[k]||(FIELDS.find(f=>f[0]===k)||[])[1]||k;
 function presetsOf(k){
   if(k==='serve')return['熱','冰','常溫'];
+  if(k==='drinkWay')return['手沖','冰手沖','義式','冷萃','濾掛','即溶','加牛奶'];
   if(k==='slot')return SLOTS;
   if(TOOLK.some(t=>t[0]===k)){const p=prefs();return uniq([p.defaults[k],...p.tools[k]])}
   const f=FIELDS.find(x=>x[0]===k);return(f&&f[3])||[];
@@ -402,7 +402,7 @@ function subCard(it,l,i,all){
       h('button',{class:'btn sm sp',type:'button',onclick:()=>openLogForm({logId:l.id})},'編輯')),
     ps.length?h('div',{class:'params'},ps):null,
     l.useBrew!==false&&tools?h('div',{class:'tools'},tools):null,
-    l.useBrew===false&&l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
+    l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
     i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
     l.sensory?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},l.sensory)):null,
@@ -490,8 +490,7 @@ function openLogForm(o){
       h('div',{class:'fgrid'},tools),
       h('div',{class:'fgrid'},num('coffeeG','粉重（g）'),num('waterG','水量（g）'),num('iceG','冰塊（g）','冰手沖才填'),h('label',{class:'f'},h('span',{class:'fl'},'粉水比'),R.ratio,ratioHint),h('label',{class:'f'},h('span',{class:'fl'},'研磨度'),R.grind),h('label',{class:'f'},h('span',{class:'fl'},'水溫（℃）'),R.temp)),
       h('label',{class:'f'},h('span',{class:'fl'},'沖煮方式'),R.method));
-    const plain=h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw);
-    const sync=()=>{brew.hidden=!R.useBrew.checked;plain.hidden=R.useBrew.checked;const a=ratioAuto({coffeeG:R.coffeeG.value,waterG:R.waterG.value,iceG:R.iceG.value});ratioHint.textContent=a?'自動：'+a+'（（水＋冰）÷ 粉）':''};
+    const sync=()=>{brew.hidden=!R.useBrew.checked;const a=ratioAuto({coffeeG:R.coffeeG.value,waterG:R.waterG.value,iceG:R.iceG.value});ratioHint.textContent=a?'自動：'+a+'（（水＋冰）÷ 粉）':''};
     const fill=(src,keepAll)=>{
       ['dripper','kettle','grinder','grind','temp','method','sensory','serve','drinkWay','ratio','coffeeG','waterG','iceG'].forEach(k=>{setV(R[k],src[k])});
       R.useBrew.checked=src.useBrew!==false;sync();
@@ -514,17 +513,17 @@ function openLogForm(o){
       const id=R.itemId.value;if(!S.items[id]){err.textContent='請選擇咖啡。';return}
       const use=R.useBrew.checked;
       const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:R.sensory.value.trim(),ord:ex&&ex.ord?ex.ord:Date.now()};
-      if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});l.drinkWay=''}
-      else{l.drinkWay=R.drinkWay.value.trim()}
+      if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});}
+      l.drinkWay=R.drinkWay.value.trim();
       putLog(l);S.sel=l.date;S.month=l.date.slice(0,7);
       closeSheet(rec);renderAll();toast('已儲存');
     };
     return[head(rec,ex?'編輯紀錄':'新增紀錄'),
       h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
         note,
-        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve)),
+        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve),h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw)),
         h('label',{class:'chk',for:'f-usebrew'},R.useBrew,'記錄手沖參數'),
-        brew,plain,
+        brew,
         h('label',{class:'f'},h('span',{class:'fl'},'感官筆記'),R.sensory),
         err,
         h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消'),
