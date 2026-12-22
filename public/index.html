@@ -261,19 +261,28 @@ const optionList=k=>uniq([...(S.opts[k]||presetsOf(k)),...usedValues(k)]);
 const usedCount=(k,v)=>Object.values(S.items).filter(i=>i[k]===v).length+Object.values(S.logs).filter(l=>l[k]===v).length;
 const putOpts=()=>persist('coffeeSettings','options',{fields:S.opts});
 function addOption(k,name){name=String(name||'').trim();if(!name)return'';if(optionList(k).includes(name))return name;S.opts[k]=[...(S.opts[k]||presetsOf(k)),name];putOpts();return name}
+function renameOption(k,oldV,newV){
+  newV=String(newV||'').trim();if(!newV||newV===oldV)return 0;
+  S.opts[k]=uniq((S.opts[k]||presetsOf(k)).map(x=>x===oldV?newV:x));putOpts();
+  let n=0;
+  Object.values(S.items).forEach(i=>{if(i[k]===oldV){putItem({...i,[k]:newV});n++}});
+  Object.values(S.logs).forEach(l=>{if(l[k]===oldV){putLog({...l,[k]:newV});n++}});
+  if(TOOLK.some(t=>t[0]===k)){const p=prefs();const np={defaults:{...p.defaults},tools:{...p.tools,[k]:uniq(p.tools[k].map(x=>x===oldV?newV:x))}};if(np.defaults[k]===oldV)np.defaults[k]=newV;putPrefs({...(S.prefs||{}),...np})}
+  return n;
+}
 function delOption(k,name){S.opts[k]=(S.opts[k]||presetsOf(k)).filter(x=>x!==name);putOpts()}
 function fillOptions(sel,k,val){
   sel.replaceChildren(h('option',{value:''},'—'),...uniq([...optionList(k),val]).map(o=>h('option',{value:o},o)),h('option',{value:'__add__'},'＋ 新增選項…'));
   sel.value=val||'';sel.dataset.prev=sel.value;
 }
-function askText(title){return new Promise(res=>{
-  const inp=h('input',{type:'text',id:'new-opt',autocomplete:'off',placeholder:'輸入名稱'});
+function askText(title,init,okLabel){return new Promise(res=>{
+  const inp=h('input',{type:'text',id:'new-opt',autocomplete:'off',placeholder:'輸入名稱',value:init||''});
   const done=v=>{sc.remove();res(v)};
   const sc=h('div',{class:'scrim mid',style:'z-index:95'},h('form',{class:'dlg',role:'dialog','aria-label':title,onsubmit:e=>{e.preventDefault();done(inp.value.trim())}},
     h('b',null,title),h('label',{class:'f'},h('span',{class:'fl'},'名稱'),inp),
-    h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'submit'},'新增'),h('button',{class:'btn',type:'button',onclick:()=>done('')},'取消'))));
+    h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'submit'},okLabel||'新增'),h('button',{class:'btn',type:'button',onclick:()=>done('')},'取消'))));
   inp.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();done('')}});
-  document.body.append(sc);inp.focus();
+  document.body.append(sc);inp.focus();inp.select();
 })}
 function combo(id,val,k){
   const sel=h('select',{id});fillOptions(sel,k,val);
@@ -548,8 +557,8 @@ function openSettings(){
     const p=prefs(),R={};
     const tl=TOOLK.map(([k,l])=>{const c=combo('s-'+k,p.defaults[k],k);R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},'預設'+l),c)});
     const MANAGE=['buyForm','process','roast','variety','origin','drinkWay','serve','slot','dripper','kettle','grinder'];
-    const manage=h('section',{class:'form'},h('h3',{style:'margin:0'},'下拉選單選項'),h('p',{class:'muted',style:'margin:0'},'在表單的下拉選單最下面按「＋ 新增選項…」就能新增。這裡可以刪掉用不到的選項，還有紀錄在用的選項（右邊的數字）不能刪。'),
-      MANAGE.map(k=>h('div',null,h('div',{class:'lbl'},optLabel(k)),h('div',{class:'params'},optionList(k).map(o=>{const n=usedCount(k,o);return h('span',{class:'p'},o,n?h('i',{style:'margin:0 0 0 6px'},'×'+n):h('button',{class:'btn ghost sm',type:'button','aria-label':'刪除選項 '+o,style:'padding:0 6px;min-height:20px',onclick:()=>{delOption(k,o);fillSheet(rec)}},'✕'))})))));
+    const manage=h('section',{class:'form'},h('h3',{style:'margin:0'},'下拉選單選項'),h('p',{class:'muted',style:'margin:0'},'在表單的下拉選單最下面按「＋ 新增選項…」就能新增。這裡可以按 ✎ 修改選項名稱（用到這個選項的紀錄會一起改成新名稱），也可以刪掉用不到的選項；還有紀錄在用的選項（右邊的數字）不能刪。'),
+      MANAGE.map(k=>h('div',null,h('div',{class:'lbl'},optLabel(k)),h('div',{class:'params'},optionList(k).map(o=>{const n=usedCount(k,o);return h('span',{class:'p'},o,h('button',{class:'btn ghost sm',type:'button','aria-label':'修改選項 '+o,style:'padding:0 6px;min-height:20px',onclick:async()=>{const v=await askText('修改「'+optLabel(k)+'」選項',o,'儲存');if(v&&v!==o){renameOption(k,o,v);fillSheet(rec);toast(n?'已修改，並同步更新 '+n+' 筆紀錄':'已修改')}}},'✎'),n?h('i',{style:'margin:0 0 0 6px'},'×'+n):h('button',{class:'btn ghost sm',type:'button','aria-label':'刪除選項 '+o,style:'padding:0 6px;min-height:20px',onclick:()=>{delOption(k,o);fillSheet(rec)}},'✕'))})))));
     const ta=h('textarea',{class:'backup',id:'s-backup',placeholder:'按「產生備份」後，這裡會出現全部資料的 JSON。要匯入時貼上 JSON 再按「匯入」。'});
     return[head(rec,'設定'),h('div',{class:'pad form'},
       h('section',{class:'form'},h('h3',{style:'margin:0'},'預設工具'),h('p',{class:'muted',style:'margin:0'},'新增手沖紀錄時會先帶入這些工具，每次都能改。要新增工具，在下拉選單最下面按「＋ 新增選項…」。'),h('div',{class:'fgrid'},tl),
