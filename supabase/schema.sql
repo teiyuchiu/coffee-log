@@ -1,7 +1,7 @@
 -- 咖啡紀錄本：資料表
 -- 在 Supabase 的 SQL Editor 貼上整段後按 Run。可重複執行，不會重複建立或覆蓋你已經改過的資料。
 
--- ============ 1. 咖啡（豆子／咖啡聽／濾掛／其他）============
+-- ============ 1. 咖啡（豆子／咖啡廳／濾掛／其他）============
 create table if not exists public.coffees (
   id          text primary key,
   name        text not null,
@@ -66,7 +66,7 @@ create table if not exists public.settings (
 );
 
 -- ============ 4. 欄位中文說明（在 Table Editor 看得到）============
-comment on table public.coffees is '咖啡（豆子／咖啡聽／濾掛）';
+comment on table public.coffees is '咖啡（豆子／咖啡廳／濾掛）';
 comment on table public.brews   is '每次飲用／沖煮紀錄';
 comment on column public.coffees.buy_form   is '購買形式';
 comment on column public.coffees.buy_date   is '購買日期';

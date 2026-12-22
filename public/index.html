@@ -156,8 +156,8 @@ textarea.backup{width:100%;min-height:110px;font-family:var(--font-mono);font-si
 <script>
 (function(){
 "use strict";
-const TYPES={bean:{label:'咖啡豆手沖',cv:'--c-bean'},can:{label:'咖啡聽',cv:'--c-can'},drip:{label:'濾掛',cv:'--c-drip'},other:{label:'其他',cv:'--c-other'}};
-const TABS=[['cal','日曆'],['bean','咖啡豆手沖'],['can','咖啡聽'],['drip','濾掛'],['other','其他']];
+const TYPES={bean:{label:'咖啡豆手沖',cv:'--c-bean'},can:{label:'咖啡廳',cv:'--c-can'},drip:{label:'濾掛',cv:'--c-drip'},other:{label:'其他',cv:'--c-other'}};
+const TABS=[['cal','日曆'],['bean','咖啡豆手沖'],['can','咖啡廳'],['drip','濾掛'],['other','其他']];
 const FIELDS=[
  ['buyForm','購買形式','combo',['實體店購買','網路購買','禮物','訂閱','自己烘焙']],
  ['buyDate','購買日期','date'],
@@ -199,10 +199,10 @@ const tcol=t=>'var('+(TYPES[t]||TYPES.other).cv+')';
 function selectEl(opts,val,id){const s=h('select',{id},opts.map(([v,l])=>h('option',{value:v},l)));s.value=val;return s}
 
 /* ---------- state & storage ---------- */
-const S={ready:false,mode:'loading',items:{},logs:{},prefs:null,tab:'cal',month:today().slice(0,7),sel:today(),filter:'all',q:''};
+const S={ready:false,mode:'loading',items:{},logs:{},prefs:null,opts:{},tab:'cal',month:today().slice(0,7),sel:today(),filter:'all',q:''};
 let DB=null;
 const prefs=()=>{const p=S.prefs||{};return{defaults:{...DEF_PREFS.defaults,...(p.defaults||{})},tools:{dripper:[...(p.tools?.dripper||DEF_PREFS.tools.dripper)],kettle:[...(p.tools?.kettle||DEF_PREFS.tools.kettle)],grinder:[...(p.tools?.grinder||DEF_PREFS.tools.grinder)]}}};
-function saveLocal(){try{localStorage.setItem('coffee-log-v1',JSON.stringify({items:S.items,logs:S.logs,prefs:S.prefs}))}catch(e){}}
+function saveLocal(){try{localStorage.setItem('coffee-log-v1',JSON.stringify({items:S.items,logs:S.logs,prefs:S.prefs,opts:S.opts}))}catch(e){}}
 function loadLocal(){try{const r=localStorage.getItem('coffee-log-v1');return r?JSON.parse(r):null}catch(e){return null}}
 function persist(col,id,obj){
   if(S.mode==='db'&&DB){try{const p=DB.doc(col+'/'+id);const r=obj?p.set(clean(obj)):p.delete();if(r&&r.catch)r.catch(e=>toast('儲存失敗：'+(e&&e.message||e)))}catch(e){toast('儲存失敗：'+(e&&e.message||e))}}
@@ -245,9 +245,46 @@ const head=(rec,title,...acts)=>h('div',{class:'sh-head'},h('button',{class:'btn
 
 function linkify(text){return String(text||'').split(/(https:\/\/[^\s]+)/).map(p=>/^https:\/\//.test(p)?h('a',{href:p,target:'_blank',rel:'noopener noreferrer'},p):p)}
 function typeChip(t){return h('span',{class:'tchip',style:'--c:'+tcol(t)},(TYPES[t]||TYPES.other).label)}
-function optionsFor(key,preset){return uniq([...(preset||[]),...Object.values(S.items).map(i=>i[key])])}
-function toolOptions(k){const p=prefs();return uniq([p.defaults[k],...p.tools[k],...Object.values(S.logs).map(l=>l[k])])}
-function combo(id,val,opts,ph){return[h('input',{type:'text',id,value:val||'',list:'dl-'+id,autocomplete:'off',placeholder:ph||''}),h('datalist',{id:'dl-'+id},opts.map(o=>h('option',{value:o})))]}
+/* dropdowns: pick an option, or add a new one at the bottom (saved to the settings table, row "options") */
+const OPT_LABELS={serve:'熱／冰',slot:'時段',dripper:'濾杯',kettle:'手沖壺',grinder:'磨豆機'};
+const optLabel=k=>OPT_LABELS[k]||(FIELDS.find(f=>f[0]===k)||[])[1]||k;
+function presetsOf(k){
+  if(k==='serve')return['熱','冰','常溫'];
+  if(k==='slot')return SLOTS;
+  if(TOOLK.some(t=>t[0]===k)){const p=prefs();return uniq([p.defaults[k],...p.tools[k]])}
+  const f=FIELDS.find(x=>x[0]===k);return(f&&f[3])||[];
+}
+const usedValues=k=>uniq([...Object.values(S.items).map(i=>i[k]),...Object.values(S.logs).map(l=>l[k])]);
+const optionList=k=>uniq([...(S.opts[k]||presetsOf(k)),...usedValues(k)]);
+const usedCount=(k,v)=>Object.values(S.items).filter(i=>i[k]===v).length+Object.values(S.logs).filter(l=>l[k]===v).length;
+const putOpts=()=>persist('coffeeSettings','options',{fields:S.opts});
+function addOption(k,name){name=String(name||'').trim();if(!name)return'';if(optionList(k).includes(name))return name;S.opts[k]=[...(S.opts[k]||presetsOf(k)),name];putOpts();return name}
+function delOption(k,name){S.opts[k]=(S.opts[k]||presetsOf(k)).filter(x=>x!==name);putOpts()}
+function fillOptions(sel,k,val){
+  sel.replaceChildren(h('option',{value:''},'—'),...uniq([...optionList(k),val]).map(o=>h('option',{value:o},o)),h('option',{value:'__add__'},'＋ 新增選項…'));
+  sel.value=val||'';sel.dataset.prev=sel.value;
+}
+function askText(title){return new Promise(res=>{
+  const inp=h('input',{type:'text',id:'new-opt',autocomplete:'off',placeholder:'輸入名稱'});
+  const done=v=>{sc.remove();res(v)};
+  const sc=h('div',{class:'scrim mid',style:'z-index:95'},h('form',{class:'dlg',role:'dialog','aria-label':title,onsubmit:e=>{e.preventDefault();done(inp.value.trim())}},
+    h('b',null,title),h('label',{class:'f'},h('span',{class:'fl'},'名稱'),inp),
+    h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'submit'},'新增'),h('button',{class:'btn',type:'button',onclick:()=>done('')},'取消'))));
+  inp.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();done('')}});
+  document.body.append(sc);inp.focus();
+})}
+function combo(id,val,k){
+  const sel=h('select',{id});fillOptions(sel,k,val);
+  sel.addEventListener('change',async()=>{
+    if(sel.value!=='__add__'){sel.dataset.prev=sel.value;return}
+    const prev=sel.dataset.prev||'';
+    const name=await askText('新增「'+optLabel(k)+'」選項');
+    const v=name?addOption(k,name):'';
+    if(v)fillOptions(sel,k,v);else sel.value=prev;
+  });
+  return[sel];
+}
+function setV(el,v){v=has(v)?String(v):'';if(el.tagName==='SELECT'&&v&&![...el.options].some(o=>o.value===v))el.insertBefore(h('option',{value:v},v),el.querySelector('option[value="__add__"]'));el.value=v;if(el.tagName==='SELECT')el.dataset.prev=el.value}
 
 /* ---------- bar ---------- */
 function renderBar(){
@@ -400,7 +437,7 @@ function openItemForm(item,opts){
     R.type=selectEl(Object.entries(TYPES).map(([k,v])=>[k,v.label]),base.type,'f-type');
     const fields=FIELDS.map(([k,l,kind,preset,wide])=>{
       let inp;
-      if(kind==='combo')inp=combo('f-'+k,base[k],optionsFor(k,preset));
+      if(kind==='combo')inp=combo('f-'+k,base[k],k);
       else if(kind==='textarea')inp=h('textarea',{id:'f-'+k,value:base[k]||''});
       else inp=h('input',{type:kind,id:'f-'+k,value:has(base[k])?base[k]:'',inputmode:kind==='number'?'decimal':null,step:kind==='number'?'any':null,autocomplete:'off'});
       R[k]=Array.isArray(inp)?inp[0]:inp;
@@ -435,11 +472,10 @@ function openLogForm(o){
     const allOpts=(itemOpts.length?itemOpts:items);
     R.itemId=selectEl([...allOpts.map(i=>[i.id,'['+TYPES[i.type].label+'] '+i.name]),['__new','＋ 新增咖啡…']],ex?ex.itemId:(o.itemId||allOpts[0].id),'f-item');
     R.date=h('input',{type:'date',id:'f-date',value:ex?ex.date:(o.date||today())});
-    R.slot=selectEl([['','不指定'],...SLOTS.map(s=>[s,s])],ex?ex.slot||'':'','f-slot');
-    R.serve=h('input',{type:'text',id:'f-serve',list:'dl-serve',value:'',placeholder:'熱 / 冰',autocomplete:'off'});
-    const serveDl=h('datalist',{id:'dl-serve'},['熱','冰','常溫'].map(x=>h('option',{value:x})));
+    R.slot=combo('f-slot',ex?ex.slot||'':'','slot')[0];
+    R.serve=combo('f-serve','','serve')[0];
     R.useBrew=h('input',{type:'checkbox',id:'f-usebrew'});
-    const tools=TOOLK.map(([k,l])=>{const c=combo('f-'+k,'',toolOptions(k));R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},l),c)});
+    const tools=TOOLK.map(([k,l])=>{const c=combo('f-'+k,'',k);R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},l),c)});
     const num=(k,l,ph)=>{R[k]=h('input',{type:'number',id:'f-'+k,inputmode:'decimal',step:'any',placeholder:ph||''});return h('label',{class:'f'},h('span',{class:'fl'},l),R[k])};
     const ratioHint=h('span',{class:'fh'},'');
     R.ratio=h('input',{type:'text',id:'f-ratio',placeholder:'留空自動計算',autocomplete:'off'});
@@ -448,7 +484,7 @@ function openLogForm(o){
     R.method=h('textarea',{id:'f-method',placeholder:'例：三段式沖煮（40-170-300），悶蒸 30 秒，水柱放大'});
     R.sensory=h('textarea',{id:'f-sensory',placeholder:'香氣、酸甜苦、口感、冷掉之後的變化、誰一起喝…'});
     R.refs=h('textarea',{id:'f-refs',placeholder:'參考的網址、影片、別人的配方（https 網址會變成連結）'});
-    const dw=combo('f-drinkWay','',optionsFor('drinkWay',FIELDS.find(f=>f[0]==='drinkWay')[3]));R.drinkWay=dw[0];
+    const dw=combo('f-drinkWay','','drinkWay');R.drinkWay=dw[0];
     const brew=h('div',{class:'brew'},
       h('div',{class:'fgrid'},tools),
       h('div',{class:'fgrid'},num('coffeeG','粉重（g）'),num('waterG','水量（g）'),num('iceG','冰塊（g）','冰手沖才填'),h('label',{class:'f'},h('span',{class:'fl'},'粉水比'),R.ratio,ratioHint),h('label',{class:'f'},h('span',{class:'fl'},'研磨度'),R.grind),h('label',{class:'f'},h('span',{class:'fl'},'水溫（℃）'),R.temp)),
@@ -456,7 +492,7 @@ function openLogForm(o){
     const plain=h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw);
     const sync=()=>{brew.hidden=!R.useBrew.checked;plain.hidden=R.useBrew.checked;const a=ratioAuto({coffeeG:R.coffeeG.value,waterG:R.waterG.value,iceG:R.iceG.value});ratioHint.textContent=a?'自動：'+a+'（（水＋冰）÷ 粉）':''};
     const fill=(src,keepAll)=>{
-      ['dripper','kettle','grinder','grind','temp','method','sensory','refs','serve','drinkWay','ratio','coffeeG','waterG','iceG'].forEach(k=>{R[k].value=has(src[k])?src[k]:''});
+      ['dripper','kettle','grinder','grind','temp','method','sensory','refs','serve','drinkWay','ratio','coffeeG','waterG','iceG'].forEach(k=>{setV(R[k],src[k])});
       R.useBrew.checked=src.useBrew!==false;sync();
     };
     const prefill=()=>{
@@ -479,16 +515,13 @@ function openLogForm(o){
       const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:R.sensory.value.trim(),refs:R.refs.value.trim(),ord:ex&&ex.ord?ex.ord:Date.now()};
       if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});l.drinkWay=''}
       else{l.drinkWay=R.drinkWay.value.trim()}
-      const p=prefs();let changed=false;
-      if(use)TOOLK.forEach(([k])=>{if(l[k]&&!p.tools[k].includes(l[k])){p.tools[k].push(l[k]);changed=true}});
-      if(changed)putPrefs(p);
       putLog(l);S.sel=l.date;S.month=l.date.slice(0,7);
       closeSheet(rec);renderAll();toast('已儲存');
     };
     return[head(rec,ex?'編輯紀錄':'新增紀錄'),
       h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
         note,
-        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve,serveDl)),
+        h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve)),
         h('label',{class:'chk',for:'f-usebrew'},R.useBrew,'記錄手沖參數'),
         brew,plain,
         h('label',{class:'f'},h('span',{class:'fl'},'感官筆記'),R.sensory),
@@ -497,29 +530,30 @@ function openLogForm(o){
         h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消'),
           ex?h('button',{class:'btn danger sp',type:'button',onclick:async()=>{if(await confirmDlg('刪除這筆紀錄？')){delLog(ex.id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除'):null))];
   }});
-  // serve value must be set after build (field created inside build)
-  const top=sheets[sheets.length-1];if(top&&ex){const s=top.sh.querySelector('#f-serve');if(s)s.value=ex.serve||''}
-  else if(top){const prev=o.itemId?logsOf(o.itemId).slice(-1)[0]:null;const s=top.sh.querySelector('#f-serve');if(s&&!s.value&&prev)s.value=prev.serve||''}
 }
 
 /* ---------- settings ---------- */
 function openSettings(){
   openSheet({title:'設定',kind:'form',build:rec=>{
     const p=prefs(),R={};
-    const tl=TOOLK.map(([k,l])=>{const c=combo('s-'+k,p.defaults[k],toolOptions(k));R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},'預設'+l),c)});
+    const tl=TOOLK.map(([k,l])=>{const c=combo('s-'+k,p.defaults[k],k);R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},'預設'+l),c)});
+    const MANAGE=['buyForm','process','roast','maker','variety','origin','drinkWay','shop','serve','slot','dripper','kettle','grinder'];
+    const manage=h('section',{class:'form'},h('h3',{style:'margin:0'},'下拉選單選項'),h('p',{class:'muted',style:'margin:0'},'在表單的下拉選單最下面按「＋ 新增選項…」就能新增。這裡可以刪掉用不到的選項，還有紀錄在用的選項（右邊的數字）不能刪。'),
+      MANAGE.map(k=>h('div',null,h('div',{class:'lbl'},optLabel(k)),h('div',{class:'params'},optionList(k).map(o=>{const n=usedCount(k,o);return h('span',{class:'p'},o,n?h('i',{style:'margin:0 0 0 6px'},'×'+n):h('button',{class:'btn ghost sm',type:'button','aria-label':'刪除選項 '+o,style:'padding:0 6px;min-height:20px',onclick:()=>{delOption(k,o);fillSheet(rec)}},'✕'))})))));
     const ta=h('textarea',{class:'backup',id:'s-backup',placeholder:'按「產生備份」後，這裡會出現全部資料的 JSON。要匯入時貼上 JSON 再按「匯入」。'});
     return[head(rec,'設定'),h('div',{class:'pad form'},
-      h('section',{class:'form'},h('h3',{style:'margin:0'},'預設工具'),h('p',{class:'muted',style:'margin:0'},'新增手沖紀錄時會先帶入這些工具，每次都能改。輸入新名字並儲存後，之後也會出現在下拉選單。'),h('div',{class:'fgrid'},tl),
-        h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'button',onclick:()=>{const n=prefs();TOOLK.forEach(([k])=>{const v=R[k].value.trim();if(v){n.defaults[k]=v;if(!n.tools[k].includes(v))n.tools[k].push(v)}});putPrefs(n);toast('已儲存預設工具')}},'儲存預設工具'))),
+      h('section',{class:'form'},h('h3',{style:'margin:0'},'預設工具'),h('p',{class:'muted',style:'margin:0'},'新增手沖紀錄時會先帶入這些工具，每次都能改。要新增工具，在下拉選單最下面按「＋ 新增選項…」。'),h('div',{class:'fgrid'},tl),
+        h('div',{class:'actions',style:'position:static;border:0;padding:0'},h('button',{class:'btn primary',type:'button',onclick:()=>{const n=prefs();TOOLK.forEach(([k])=>{const v=R[k].value.trim();if(v){n.defaults[k]=v}});putPrefs(n);toast('已儲存預設工具')}},'儲存預設工具'))),
+      manage,
       h('section',{class:'form'},h('h3',{style:'margin:0'},'備份與匯入'),h('p',{class:'muted',style:'margin:0'},'資料已存在雲端。想另外留一份，可以產生備份後複製貼到筆記。'),ta,
         h('div',{class:'actions',style:'position:static;border:0;padding:0'},
-          h('button',{class:'btn',type:'button',onclick:()=>{ta.value=JSON.stringify({v:1,items:S.items,logs:S.logs,prefs:S.prefs},null,1);ta.select();try{navigator.clipboard.writeText(ta.value).then(()=>toast('已複製備份'),()=>toast('請手動複製文字框內容'))}catch(e){toast('請手動複製文字框內容')}}},'產生備份'),
+          h('button',{class:'btn',type:'button',onclick:()=>{ta.value=JSON.stringify({v:1,items:S.items,logs:S.logs,prefs:S.prefs,opts:S.opts},null,1);ta.select();try{navigator.clipboard.writeText(ta.value).then(()=>toast('已複製備份'),()=>toast('請手動複製文字框內容'))}catch(e){toast('請手動複製文字框內容')}}},'產生備份'),
           h('button',{class:'btn',type:'button',onclick:async()=>{
             let d;try{d=JSON.parse(ta.value)}catch(e){toast('格式不正確，無法讀取 JSON');return}
             if(!d||typeof d.items!=='object'||typeof d.logs!=='object'){toast('找不到 items 與 logs');return}
             const ni=Object.keys(d.items).length,nl=Object.keys(d.logs).length;
             if(!await confirmDlg('匯入 '+ni+' 支咖啡、'+nl+' 筆紀錄？同編號的資料會被覆蓋。','匯入'))return;
-            Object.values(d.items).forEach(x=>x&&x.id&&putItem(x));Object.values(d.logs).forEach(x=>x&&x.id&&putLog(x));if(d.prefs)putPrefs(d.prefs);renderAll();toast('已匯入');
+            Object.values(d.items).forEach(x=>x&&x.id&&putItem(x));Object.values(d.logs).forEach(x=>x&&x.id&&putLog(x));if(d.prefs)putPrefs(d.prefs);if(d.opts&&typeof d.opts==='object'){S.opts=d.opts;putOpts()}renderAll();toast('已匯入');
           }},'匯入')))) ];
   }});
 }
@@ -584,7 +618,7 @@ function startLocal(msg){
   if(S.mode==='local'&&S.ready)return;
   S.mode='local';DB=null;
   const d=loadLocal()||{items:{},logs:{}};
-  S.items=d.items||{};S.logs=d.logs||{};S.prefs=d.prefs||null;S.ready=true;renderAll();
+  S.items=d.items||{};S.logs=d.logs||{};S.prefs=d.prefs||null;S.opts=d.opts||{};S.ready=true;renderAll();
   if(msg)toast(msg);
 }
 async function init(){
@@ -599,7 +633,7 @@ async function init(){
   const bad=()=>{if(!S.ready)startLocal('讀取雲端資料失敗，先用暫存資料。')};
   db.collection('coffeeItems').onSnapshot(s=>{if(S.mode!=='db')return;S.items={};s.docs.forEach(d=>{S.items[d.id]={...d.data(),id:d.id}});got.i=true;upd()},bad);
   db.collection('coffeeLogs').onSnapshot(s=>{if(S.mode!=='db')return;S.logs={};s.docs.forEach(d=>{S.logs[d.id]={...d.data(),id:d.id}});got.l=true;upd()},bad);
-  db.collection('coffeeSettings').onSnapshot(s=>{if(S.mode!=='db')return;const d=s.docs.find(x=>x.id==='prefs');S.prefs=d?d.data():null;if(S.ready)renderAll()},()=>{});
+  db.collection('coffeeSettings').onSnapshot(s=>{if(S.mode!=='db')return;const d=s.docs.find(x=>x.id==='prefs'),o=s.docs.find(x=>x.id==='options');S.prefs=d?d.data():null;S.opts=o&&o.data().fields||{};if(S.ready)renderAll()},()=>{});
 }
 function boot(d){
   if(d&&d.tab)S.tab=d.tab;if(d&&d.month)S.month=d.month;if(d&&d.sel)S.sel=d.sel;if(d&&d.filter)S.filter=d.filter;
