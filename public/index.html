@@ -212,8 +212,12 @@ function persist(col,id,obj){
 const putItem=o=>{S.items[o.id]=o;persist('coffeeItems',o.id,o)};
 const putLog=o=>{S.logs[o.id]=o;persist('coffeeLogs',o.id,o)};
 const putPrefs=o=>{S.prefs=o;persist('coffeeSettings','prefs',o)};
-function delLog(id){delete S.logs[id];persist('coffeeLogs',id,null)}
-function delItem(id){logsOf(id).forEach(l=>delLog(l.id));delete S.items[id];persist('coffeeItems',id,null)}
+function delLog(id,skipDeps){
+  const src=S.logs[id];
+  if(!skipDeps)Object.values(S.logs).forEach(x=>{if(x.sensoryFrom===id)putLog({...x,sensory:(src&&src.sensory)||x.sensory||'',sensoryFrom:''})});
+  delete S.logs[id];persist('coffeeLogs',id,null)}
+function noteOf(l){const o=l.sensoryFrom&&S.logs[l.sensoryFrom];return o&&o.id!==l.id?{text:o.sensory||'',from:o}:{text:l.sensory||'',from:null}}
+function delItem(id){logsOf(id).forEach(l=>delLog(l.id,true));delete S.items[id];persist('coffeeItems',id,null)}
 
 const slotRank=l=>{const i=SLOTS.indexOf(l.slot);return i<0?-1:i};
 const cmpLog=(a,b)=>a.date.localeCompare(b.date)||slotRank(a)-slotRank(b)||(a.ord||0)-(b.ord||0);
@@ -322,7 +326,7 @@ function logRow(l,idx,total){
   return h('button',{class:'logrow',type:'button',onclick:()=>openLogForm({logId:l.id})},
     h('span',{class:'lr-top'},idx!=null&&total>1?h('b',{class:'mono'},'#'+idx):null,bits),
     logSummary(l)?h('span',{class:'lr-sum'},logSummary(l)):null,
-    l.sensory?h('span',{class:'lr-note'},l.sensory):null);
+    noteOf(l).text?h('span',{class:'lr-note'},noteOf(l).text):null);
 }
 function dayCard(g){
   const all=logsOf(g.item.id);
@@ -414,7 +418,7 @@ function subCard(it,l,i,all){
     l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
     i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
-    l.sensory?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},l.sensory)):null,
+    noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'+(noteOf(l).from?'（與 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+' 共用）':'')),h('div',{class:'txt'},noteOf(l).text)):null,
     null);
 }
 function openDetail(id){
@@ -528,11 +532,32 @@ function openLogForm(o){
       if(R.itemId.value==='__new'){const cur=R.itemId.value;R.itemId.value=allOpts[0].id;openItemForm(null,{type:o.type||'bean',after:it=>{closeSheet(rec);openLogForm({...o,logId:null,itemId:it.id})}});return}
       if(!ex)prefill();
     });
+    R.share=h('select',{id:'f-share'});
+    const shareHint=h('span',{class:'fh'});
+    const refreshShare=()=>{
+      const id=R.itemId.value,all=logsOf(id),cur=(ex&&ex.sensoryFrom)||R.share.value||'';
+      const isSource=ex&&Object.values(S.logs).some(x=>x.sensoryFrom===ex.id);
+      const cands=all.filter(l=>l.date===R.date.value&&!(ex&&l.id===ex.id)&&!l.sensoryFrom);
+      R.share.replaceChildren(h('option',{value:''},'不共用（自己寫）'),...cands.map(l=>h('option',{value:l.id},'#'+(all.findIndex(x=>x.id===l.id)+1)+' '+[l.slot,l.drinkWay||l.serve].filter(Boolean).join(' · '))));
+      R.share.value=cands.some(l=>l.id===cur)?cur:'';
+      R.share.disabled=!!isSource;
+      shareHint.textContent=isSource?'其他紀錄正在共用這一筆的感官筆記，所以這一筆要自己寫。':(cands.length?'同一天、同一支咖啡有其他紀錄時，可以選擇共用那一筆的感官筆記。':'');
+      syncShare();
+    };
+    const syncShare=()=>{
+      const o=S.logs[R.share.value];
+      if(o){R.sensory.dataset.own=R.sensory.dataset.own||R.sensory.value;R.sensory.value=o.sensory||'';R.sensory.disabled=true}
+      else{if(R.sensory.disabled&&R.sensory.dataset.own!==undefined){R.sensory.value=R.sensory.dataset.own;delete R.sensory.dataset.own}R.sensory.disabled=false}
+    };
+    R.share.addEventListener('change',syncShare);
+    R.date.addEventListener('change',refreshShare);
+    R.itemId.addEventListener('change',refreshShare);
+    refreshShare();
     const save=()=>{
       if(!R.date.value){err.textContent='請選擇日期。';R.date.focus();return}
       const id=R.itemId.value;if(!S.items[id]){err.textContent='請選擇咖啡。';return}
       const use=R.useBrew.checked;
-      const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:R.sensory.value.trim(),ord:ex&&ex.ord?ex.ord:Date.now()};
+      const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:(R.sensory.disabled&&R.sensory.dataset.own!==undefined?R.sensory.dataset.own:R.sensory.value).trim(),sensoryFrom:R.share.value||'',ord:ex&&ex.ord?ex.ord:Date.now()};
       if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});}
       l.drinkWay=R.drinkWay.value.trim();
       putLog(l);S.sel=l.date;S.month=l.date.slice(0,7);
@@ -544,6 +569,7 @@ function openLogForm(o){
         h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve),h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw)),
         h('label',{class:'chk',for:'f-usebrew'},R.useBrew,'記錄手沖參數'),
         brew,
+        h('label',{class:'f'},h('span',{class:'fl'},'感官筆記與哪一筆共用'),R.share,shareHint),
         h('label',{class:'f'},h('span',{class:'fl'},'感官筆記'),R.sensory),
         err,
         h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消'),

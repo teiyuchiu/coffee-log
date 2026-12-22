@@ -52,6 +52,7 @@ create table if not exists public.brews (
   temp        text,            -- 水溫
   method      text,            -- 沖煮方式
   sensory     text,            -- 感官筆記
+  sensory_from text,           -- 與哪一筆測試共用感官筆記（那一筆的 id）
   refs        text,            -- 網路資料
   drink_way   text,            -- 飲用方式（沒有記錄手沖參數時用）
   ord         bigint,
@@ -70,6 +71,7 @@ create table if not exists public.settings (
 -- ============ 3.5 升級：網路資料搬到 coffees（可重複執行）============
 alter table public.coffees add column if not exists refs text;
 alter table public.coffees add column if not exists estate text;
+alter table public.brews add column if not exists sensory_from text;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
@@ -109,6 +111,7 @@ comment on column public.brews.grind        is '研磨度';
 comment on column public.brews.temp         is '水溫';
 comment on column public.brews.method       is '沖煮方式';
 comment on column public.brews.sensory      is '感官筆記';
+comment on column public.brews.sensory_from is '與哪一筆測試共用感官筆記（那一筆的 id）';
 comment on column public.brews.refs         is '（舊）網路資料，已搬到 coffees.refs';
 
 -- ============ 5. 安全：開啟 RLS 且不設任何 policy ============
