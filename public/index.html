@@ -92,12 +92,13 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
 .list-top h2{margin:0;font-size:20px;flex:1 0 auto}
 .search{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);min-width:0;flex:0 1 220px}
 .cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
-.icard{text-align:left;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:12px;padding:14px;display:grid;gap:6px;align-content:start}
+.cards.eq{grid-auto-rows:1fr}
+.icard{text-align:left;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;height:100%;min-height:166px;box-sizing:border-box}
 .icard:hover{border-color:var(--muted);border-left-color:var(--c)}
 .icard h3{margin:0;font-size:16px;line-height:1.35}
 .ic-line{font-size:13px;color:var(--muted)}
 .ic-line b{font-weight:500;color:var(--ink)}
-.ic-foot{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding-top:6px;border-top:1px dashed var(--line);margin-top:4px}
+.ic-foot{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding-top:6px;border-top:1px dashed var(--line);margin-top:auto}
 .pill{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 </style>
 
@@ -375,19 +376,20 @@ function itemCard(it){
     h('div',{class:'ic-line'},[it.roastDate&&'烘焙 '+md(it.roastDate),has(rest)&&'養豆 '+rest+' 天',has(it.price)&&'NT$'+it.price+(has(it.weight)?' / '+it.weight+'g':'')+(ppg?'（'+ppg+'/g）':'')].filter(Boolean).join(' · ')||'尚未填寫基本資料'),
     h('div',{class:'ic-foot'},h('span',null,ls.length+' 筆紀錄'),h('span',{class:'muted'},done?'完豆 '+md(it.finishedDate):(last?'最近 '+md(last.date):'尚未喝過'))));
   if(it.type!=='bean')return card;
-  return h('div',{class:'iwrap',style:'display:grid;gap:6px;align-content:start'},card,
+  return h('div',{class:'iwrap',style:'display:grid;grid-template-rows:1fr auto;gap:6px'},card,
     h('div',{style:'display:flex;justify-content:flex-end'},h('button',{class:'btn sm',type:'button',onclick:()=>setFinished(it,!done)},done?'取消完豆':'完豆')));
 }
 function listView(type){
-  const grid=h('div',{class:'cards'});
+  const grid=h('div',null);
   const fill=()=>{
     const q=S.q.trim().toLowerCase();
     const arr=Object.values(S.items).filter(i=>i.type===type&&(!q||[i.name,i.flavor,i.origin,i.maker,i.shop,i.variety].join(' ').toLowerCase().includes(q)))
       .sort((a,b)=>((logsOf(b.id).slice(-1)[0]||{date:''}).date.localeCompare((logsOf(a.id).slice(-1)[0]||{date:''}).date))||(b.createdAt||0)-(a.createdAt||0));
     const active=arr.filter(i=>!i.finishedDate),fin=arr.filter(i=>i.finishedDate).sort((a,b)=>String(b.finishedDate).localeCompare(String(a.finishedDate)));
-    const rows=[...active.map(itemCard)];
-    if(fin.length)rows.push(h('h3',{style:'grid-column:1/-1;margin:14px 0 0;font-size:15px'},'已完豆（'+fin.length+'）'),...fin.map(itemCard));
-    grid.replaceChildren(...(arr.length?rows:[h('div',{class:'empty',style:'grid-column:1/-1'},h('span',null,q?'找不到符合的咖啡':'還沒有'+TYPES[type].label+'的資料'),h('button',{class:'btn primary',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡'))]));
+    const box=(a)=>h('div',{class:'cards eq'},...a.map(itemCard));
+    const parts=[];if(active.length)parts.push(box(active));
+    if(fin.length)parts.push(h('h3',{style:'margin:18px 0 10px;font-size:15px'},'已完豆（'+fin.length+'）'),box(fin));
+    grid.replaceChildren(...(arr.length?parts:[h('div',{class:'empty',style:'grid-column:1/-1'},h('span',null,q?'找不到符合的咖啡':'還沒有'+TYPES[type].label+'的資料'),h('button',{class:'btn primary',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡'))].map(e=>h('div',{class:'cards'},e))));
   };
   fill();
   return h('div',null,h('div',{class:'list-top'},h('h2',null,TYPES[type].label+'（'+Object.values(S.items).filter(i=>i.type===type).length+'）'),
