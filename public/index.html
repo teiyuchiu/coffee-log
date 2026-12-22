@@ -326,7 +326,7 @@ function logRow(l,idx,total){
   return h('button',{class:'logrow',type:'button',onclick:()=>openLogForm({logId:l.id})},
     h('span',{class:'lr-top'},idx!=null&&total>1?h('b',{class:'mono'},'#'+idx):null,bits),
     logSummary(l)?h('span',{class:'lr-sum'},logSummary(l)):null,
-    noteOf(l).text?h('span',{class:'lr-note'},noteOf(l).text):null);
+    noteOf(l).from?h('span',{class:'lr-note'},'感官筆記同 #'+(logsOf(l.itemId).findIndex(x=>x.id===noteOf(l).from.id)+1)):(noteOf(l).text?h('span',{class:'lr-note'},noteOf(l).text):null));
 }
 function dayCard(g){
   const all=logsOf(g.item.id);
@@ -418,7 +418,7 @@ function subCard(it,l,i,all){
     l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
     i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
-    noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'+(noteOf(l).from?'（與 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+' 共用）':'')),h('div',{class:'txt'},noteOf(l).text)):null,
+    noteOf(l).from?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
     null);
 }
 function openDetail(id){
