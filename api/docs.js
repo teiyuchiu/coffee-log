@@ -33,9 +33,9 @@ const MAX_BODY = 200 * 1024;
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 function passOk(given) {
-  const want = process.env.APP_PASSCODE;
+  const want = clean(process.env.APP_PASSCODE);
   if (!want || !given) return false;
-  return crypto.timingSafeEqual(sha(given), sha(want));
+  return crypto.timingSafeEqual(sha(String(given).trim()), sha(want));
 }
 
 function toRow(obj, map) {
@@ -60,11 +60,15 @@ function fromRow(row, map) {
   return o;
 }
 
+// Tolerate pasted values with quotes, spaces, or extra paths such as /rest/v1.
+const clean = (v) => String(v || '').trim().replace(/^["']+|["']+$/g, '').trim();
+
 async function sb(table, path, init) {
-  const base = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) throw new Error('missing Supabase env vars');
-  const r = await fetch(base.replace(/\/$/, '') + '/rest/v1/' + table + path, {
+  const baseRaw = clean(process.env.SUPABASE_URL);
+  const key = clean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (!baseRaw || !key) throw new Error('missing Supabase env vars');
+  const base = new URL(/^https?:\/\//.test(baseRaw) ? baseRaw : 'https://' + baseRaw).origin;
+  const r = await fetch(base + '/rest/v1/' + table + path, {
     ...init,
     headers: { apikey: key, Authorization: 'Bearer ' + key, 'content-type': 'application/json', ...(init && init.headers) },
   });
@@ -80,7 +84,7 @@ async function sb(table, path, init) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    if (!process.env.APP_PASSCODE) return res.status(500).json({ error: 'APP_PASSCODE is not set' });
+    if (!clean(process.env.APP_PASSCODE)) return res.status(500).json({ error: 'APP_PASSCODE is not set' });
     if (!passOk(req.headers['x-passcode'])) {
       await new Promise((r) => setTimeout(r, 500));
       return res.status(401).json({ error: 'unauthorized' });
