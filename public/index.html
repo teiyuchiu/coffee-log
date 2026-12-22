@@ -363,7 +363,7 @@ function calView(){
 }
 
 /* ---------- lists ---------- */
-function setFinished(it,on){putItem({...it,finishedDate:on?today():''});renderAll();toast(on?'已完豆，卡片移到最下面的「已完豆」':'已取消完豆')}
+function setFinished(it,on,rec){putItem({...it,finishedDate:on?today():''});if(rec)closeSheet(rec);renderAll();toast(on?'已完豆，卡片移到最下面的「已完豆」':'已取消完豆')}
 function itemCard(it){
   const ls=logsOf(it.id),last=ls[ls.length-1];
   const rest=has(it.restDays)?it.restDays:(it.roastDate?dayDiff(it.roastDate,today()):'');
@@ -375,9 +375,7 @@ function itemCard(it){
     it.flavor?h('div',{class:'ic-line'},h('b',null,'風味 '),it.flavor):null,
     h('div',{class:'ic-line'},[it.roastDate&&'烘焙 '+md(it.roastDate),has(rest)&&'養豆 '+rest+' 天',has(it.price)&&'NT$'+it.price+(has(it.weight)?' / '+it.weight+'g':'')+(ppg?'（'+ppg+'/g）':'')].filter(Boolean).join(' · ')||'尚未填寫基本資料'),
     h('div',{class:'ic-foot'},h('span',null,ls.length+' 筆紀錄'),h('span',{class:'muted'},done?'完豆 '+md(it.finishedDate):(last?'最近 '+md(last.date):'尚未喝過'))));
-  if(it.type!=='bean')return card;
-  return h('div',{class:'iwrap',style:'display:grid;grid-template-rows:1fr auto;gap:6px'},card,
-    h('div',{style:'display:flex;justify-content:flex-end'},h('button',{class:'btn sm',type:'button',onclick:()=>setFinished(it,!done)},done?'取消完豆':'完豆')));
+  return card;
 }
 function listView(type){
   const grid=h('div',null);
@@ -459,7 +457,7 @@ function openDetail(id){
         h('dl',{class:'info'},FIELDS.map(f=>dd(f[0],f[1],f[4])),it.finishedDate?h('div',null,h('dt',null,'完豆日'),h('dd',null,it.finishedDate.replace(/-/g,'/'))):null),
         h('section',null,h('div',{class:'sec-h'},h('h3',null,(isBean?'測試紀錄':'飲用紀錄')+'（'+ls.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({itemId:id,date:today()})},'＋ 新增'+(isBean?'測試':'紀錄'))),
           waysBar,listBox),
-        h('div',null,h('button',{class:'btn danger sm',type:'button',onclick:async()=>{if(await confirmDlg('刪除「'+it.name+'」和它的 '+ls.length+' 筆紀錄？無法復原。')){delItem(id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除這支咖啡')))];
+        h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:8px'},h('button',{class:'btn danger sm',type:'button',onclick:async()=>{if(await confirmDlg('刪除「'+it.name+'」和它的 '+ls.length+' 筆紀錄？無法復原。')){delItem(id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除這支咖啡'),isBean?h('button',{class:'btn sm',type:'button',onclick:()=>setFinished(it,!it.finishedDate,rec)},it.finishedDate?'取消完豆':'完豆'):null))];
   }});
 }
 
