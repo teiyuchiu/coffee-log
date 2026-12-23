@@ -175,7 +175,7 @@ const FIELDS=[
  ['shop','店家','text'],
  ['flavor','風味','text'],
  ['note','備註','textarea',[],true],
- ['variety','品種','combo',['Geisha 藝伎','Bourbon 波旁','Typica 鐵比卡','Caturra 卡杜拉','Catuai 卡圖艾','SL28','SL34','Pacamara 帕卡馬拉','Heirloom 原生種','74110','74158','Castillo 卡斯提優']],
+ ['variety','品種','multi',['Geisha 藝伎','Bourbon 波旁','Typica 鐵比卡','Caturra 卡杜拉','Catuai 卡圖艾','SL28','SL34','Pacamara 帕卡馬拉','Heirloom 原生種','74110','74158','Castillo 卡斯提優']],
  ['origin','產區','combo',['衣索比亞 耶加雪菲','衣索比亞 古吉','肯亞','哥倫比亞','巴拿馬 波魁特','瓜地馬拉','哥斯大黎加','台灣','巴西','盧安達']],
  ['altitude','海拔','text'],
  ['estate','莊園','text'],
@@ -264,17 +264,21 @@ function presetsOf(k){
   if(TOOLK.some(t=>t[0]===k)){const p=prefs();return uniq([p.defaults[k],...p.tools[k]])}
   const f=FIELDS.find(x=>x[0]===k);return(f&&f[3])||[];
 }
-const usedValues=k=>uniq([...Object.values(S.items).map(i=>i[k]),...Object.values(S.logs).map(l=>l[k])]);
+const MULTI_SEP='、',isMulti=k=>k==='variety';
+const splitMulti=v=>String(v==null?'':v).split(MULTI_SEP).map(x=>x.trim()).filter(Boolean);
+const valsOf=(k,x)=>isMulti(k)?splitMulti(x[k]):(has(x[k])?[x[k]]:[]);
+const usedValues=k=>uniq([...Object.values(S.items).flatMap(i=>valsOf(k,i)),...Object.values(S.logs).flatMap(l=>valsOf(k,l))]);
 const optionList=k=>uniq([...(S.opts[k]||presetsOf(k)),...usedValues(k)]);
-const usedCount=(k,v)=>Object.values(S.items).filter(i=>i[k]===v).length+Object.values(S.logs).filter(l=>l[k]===v).length;
+const usedCount=(k,v)=>Object.values(S.items).filter(i=>valsOf(k,i).includes(v)).length+Object.values(S.logs).filter(l=>valsOf(k,l).includes(v)).length;
 const putOpts=()=>persist('coffeeSettings','options',{fields:S.opts});
-function addOption(k,name){name=String(name||'').trim();if(!name)return'';if(optionList(k).includes(name))return name;S.opts[k]=[...(S.opts[k]||presetsOf(k)),name];putOpts();return name}
+function addOption(k,name){name=String(name||'').trim();if(isMulti(k))name=name.split(MULTI_SEP).join('/');if(!name)return'';if(optionList(k).includes(name))return name;S.opts[k]=[...(S.opts[k]||presetsOf(k)),name];putOpts();return name}
 function renameOption(k,oldV,newV){
-  newV=String(newV||'').trim();if(!newV||newV===oldV)return 0;
+  newV=String(newV||'').trim();if(isMulti(k))newV=newV.split(MULTI_SEP).join('/');if(!newV||newV===oldV)return 0;
+  const swap=x=>isMulti(k)?uniq(splitMulti(x[k]).map(v=>v===oldV?newV:v)).join(MULTI_SEP):newV;
   S.opts[k]=uniq((S.opts[k]||presetsOf(k)).map(x=>x===oldV?newV:x));putOpts();
   let n=0;
-  Object.values(S.items).forEach(i=>{if(i[k]===oldV){putItem({...i,[k]:newV});n++}});
-  Object.values(S.logs).forEach(l=>{if(l[k]===oldV){putLog({...l,[k]:newV});n++}});
+  Object.values(S.items).forEach(i=>{if(valsOf(k,i).includes(oldV)){putItem({...i,[k]:swap(i)});n++}});
+  Object.values(S.logs).forEach(l=>{if(valsOf(k,l).includes(oldV)){putLog({...l,[k]:swap(l)});n++}});
   if(TOOLK.some(t=>t[0]===k)){const p=prefs();const np={defaults:{...p.defaults},tools:{...p.tools,[k]:uniq(p.tools[k].map(x=>x===oldV?newV:x))}};if(np.defaults[k]===oldV)np.defaults[k]=newV;putPrefs({...(S.prefs||{}),...np})}
   return n;
 }
@@ -302,6 +306,17 @@ function combo(id,val,k){
     if(v)fillOptions(sel,k,v);else sel.value=prev;
   });
   return[sel];
+}
+function multiCombo(id,val,k){
+  let sel=splitMulti(val);
+  const box=h('div',{id,class:'chips',role:'group','aria-label':optLabel(k),style:'display:flex;flex-wrap:wrap;gap:6px'});
+  Object.defineProperty(box,'value',{get:()=>sel.join(MULTI_SEP),set:v=>{sel=splitMulti(v);draw()}});
+  const draw=()=>{
+    const all=uniq([...optionList(k),...sel]);
+    box.replaceChildren(...all.map(o=>h('button',{class:'fchip',type:'button','aria-pressed':sel.includes(o)?'true':'false',onclick:()=>{sel=sel.includes(o)?sel.filter(x=>x!==o):[...sel,o];draw()}},o)),
+      h('button',{class:'fchip',type:'button',style:'border-style:dashed',onclick:async()=>{const name=await askText('新增「'+optLabel(k)+'」選項');const v=name?addOption(k,name):'';if(v){if(!sel.includes(v))sel=[...sel,v];draw()}}},'＋ 新增選項…'));
+  };
+  draw();return box;
 }
 function setV(el,v){v=has(v)?String(v):'';if(el.tagName==='SELECT'&&v&&![...el.options].some(o=>o.value===v))el.insertBefore(h('option',{value:v},v),el.querySelector('option[value="__add__"]'));el.value=v;if(el.tagName==='SELECT')el.dataset.prev=el.value}
 
@@ -474,11 +489,12 @@ function openItemForm(item,opts){
     R.type=selectEl(Object.entries(TYPES).map(([k,v])=>[k,v.label]),base.type,'f-type');
     const fields=FIELDS.map(([k,l,kind,preset,wide])=>{
       let inp;
-      if(kind==='combo')inp=combo('f-'+k,base[k],k);
+      if(kind==='multi')inp=multiCombo('f-'+k,base[k],k);
+      else if(kind==='combo')inp=combo('f-'+k,base[k],k);
       else if(kind==='textarea')inp=h('textarea',{id:'f-'+k,value:base[k]||''});
       else inp=h('input',{type:kind,id:'f-'+k,value:has(base[k])?base[k]:'',inputmode:kind==='number'?'decimal':null,step:kind==='number'?'any':null,autocomplete:'off'});
       R[k]=Array.isArray(inp)?inp[0]:inp;
-      return h('label',{class:'f'+(wide?' wide':'')},h('span',{class:'fl'},l),inp,k==='restDays'?h('span',{class:'fh'},'留空會依烘焙日自動計算'):null);
+      return h(kind==='multi'?'div':'label',{class:'f'+(wide||kind==='multi'?' wide':'')},h('span',{class:'fl'},l),inp,k==='restDays'?h('span',{class:'fh'},'留空會依烘焙日自動計算'):null);
     });
     R.finishedDate=h('input',{type:'date',id:'f-finishedDate',value:base.finishedDate||''});
     const finLabel=h('label',{class:'f'},h('span',{class:'fl'},'完豆日'),R.finishedDate,h('span',{class:'fh'},'留空＝還沒喝完'));
