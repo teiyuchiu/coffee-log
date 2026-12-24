@@ -2,7 +2,6 @@
 
 個人咖啡紀錄：日曆、咖啡豆手沖／咖啡廳／濾掛清單、每次手沖測試的子卡片與參數差異。
 
-**想自己架一份給自己用？** 請看 [INSTALL.md（安裝說明）](INSTALL.md)。每個人用自己的 Supabase 和 Vercel，資料互不相通。
 
 - 前端：`public/index.html`（單一檔案，無建置步驟）
 - 後端：`api/docs.js`（Vercel Serverless Function，通行碼保護，負責在網頁資料與資料表欄位之間轉換）
