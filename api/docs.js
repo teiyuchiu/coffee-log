@@ -19,7 +19,7 @@ const BREW = [
   ['dripper', 'dripper', 'text'], ['kettle', 'kettle', 'text'], ['grinder', 'grinder', 'text'],
   ['coffeeG', 'coffee_g', 'num'], ['waterG', 'water_g', 'num'], ['iceG', 'ice_g', 'num'],
   ['ratio', 'ratio', 'text'], ['grind', 'grind', 'text'], ['temp', 'temp', 'text'],
-  ['method', 'method', 'text'], ['brewNote', 'brew_note', 'text'], ['sensory', 'sensory', 'text'], ['sensoryFrom', 'sensory_from', 'text'], ['refs', 'refs', 'text'],
+  ['method', 'method', 'text'], ['sensory', 'sensory', 'text'], ['sensoryFrom', 'sensory_from', 'text'], ['refs', 'refs', 'text'],
   ['drinkWay', 'drink_way', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['ord', 'ord', 'int'],
 ];
 const TABLES = {
