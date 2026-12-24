@@ -472,12 +472,11 @@ function subCard(it,l,i,all){
   const tools=[l.dripper,l.kettle,l.grinder].filter(Boolean).join(' · ');
   const d=diffLogs(all[i-1],l);
   return h('article',{class:'sub',style:'--c:'+tcol(it.type)},
-    h('div',{class:'sub-h'},h('span',{class:'n'},'#'+(i+1)),h('span',{class:'d'},md(l.date)+'（'+wdOf(l.date)+'）'),l.slot?h('span',{class:'muted'},l.slot):null,l.serve?h('span',{class:'pill'},l.serve):null,hasN(l.rating)?roStars(+l.rating):null,has(rest)&&rest>=0?h('span',{class:'pill'},'養豆 '+rest+' 天'):null,
+    h('div',{class:'sub-h'},h('span',{class:'n'},'#'+(i+1)),h('span',{class:'d'},md(l.date)+'（'+wdOf(l.date)+'）'),l.slot?h('span',{class:'muted'},l.slot):null,l.drinkWay?h('span',{class:'pill'},l.drinkWay):null,hasN(l.rating)?roStars(+l.rating):null,
       h('button',{class:'btn sm sp',type:'button',onclick:()=>openLogForm({logId:l.id})},'編輯')),
     ps.length?h('div',{class:'params'},ps):null,
     tasteRo(l),
     l.useBrew!==false&&tools?h('div',{class:'tools'},tools):null,
-    l.drinkWay?h('div',{class:'tools'},'飲用方式：'+l.drinkWay):null,
     i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
     noteOf(l).from?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
