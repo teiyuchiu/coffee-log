@@ -383,7 +383,7 @@ function logRow(l,idx,total){
   return h('button',{class:'logrow',type:'button',onclick:()=>openLogForm({logId:l.id})},
     h('span',{class:'lr-top'},idx!=null&&total>1?h('b',{class:'mono'},'#'+idx):null,bits,hasN(l.rating)?roStars(+l.rating):null),
     logSummary(l)?h('span',{class:'lr-sum'},logSummary(l)):null,
-    noteOf(l).from?h('span',{class:'lr-note'},'感官筆記同 #'+(logsOf(l.itemId).findIndex(x=>x.id===noteOf(l).from.id)+1)):(noteOf(l).text?h('span',{class:'lr-note'},noteOf(l).text):null));
+    noteOf(l).from?h('span',{class:'lr-note'},'筆記同 #'+(logsOf(l.itemId).findIndex(x=>x.id===noteOf(l).from.id)+1)):(noteOf(l).text?h('span',{class:'lr-note'},noteOf(l).text):null));
 }
 function dayCard(g){
   const all=logsOf(g.item.id);
@@ -497,8 +497,7 @@ function subCard(it,l,i,all){
     l.useBrew!==false&&tools?h('div',{class:'tools'},tools):null,
     cmpBox(l,all),
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
-    l.brewNote?h('div',null,h('div',{class:'lbl'},'沖煮筆記'),h('div',{class:'txt'},l.brewNote)):null,
-    noteOf(l).from?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
+    noteOf(l).from?h('div',null,h('div',{class:'lbl'},'筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
     null);
 }
 function bestBox(ls){
@@ -600,15 +599,13 @@ function openLogForm(o){
     R.grind=h('input',{type:'text',id:'f-grind',placeholder:'例：ZP-6 4.5',autocomplete:'off'});
     R.temp=h('input',{type:'text',id:'f-temp',placeholder:'例：92',autocomplete:'off'});
     R.method=h('textarea',{id:'f-method',placeholder:'例：三段式沖煮（40-170-300），悶蒸 30 秒，水柱放大'});
-    R.brewNote=h('textarea',{id:'f-brewNote',placeholder:'例：水流有點不穩、第二段注水太快、悶蒸時有出現大氣泡…'});
-    R.sensory=h('textarea',{id:'f-sensory',placeholder:'香氣、酸甜苦、口感、冷掉之後的變化、誰一起喝…'});
+    R.sensory=h('textarea',{id:'f-sensory',placeholder:'香氣、酸甜苦、口感、冷掉之後的變化、沖煮時的狀況、下次想調整的…'});
     const dw=combo('f-drinkWay','','drinkWay');R.drinkWay=dw[0];
     R.rating=ratingInput('f-rating',ex&&ex.rating);R.sour=tasteInput('f-sour','酸',ex&&ex.sour);R.sweet=tasteInput('f-sweet','甜',ex&&ex.sweet);R.bitter=tasteInput('f-bitter','苦',ex&&ex.bitter);
     const brew=h('div',{class:'brew'},
       h('div',{class:'fgrid'},tools),
       h('div',{class:'fgrid'},num('coffeeG','粉重（g）'),num('waterG','水量（g）'),num('iceG','冰塊（g）','冰手沖才填'),h('label',{class:'f'},h('span',{class:'fl'},'粉水比'),R.ratio,ratioHint),h('label',{class:'f'},h('span',{class:'fl'},'研磨度'),R.grind),h('label',{class:'f'},h('span',{class:'fl'},'水溫（℃）'),R.temp)),
-      h('label',{class:'f'},h('span',{class:'fl'},'沖煮方式'),R.method),
-      h('label',{class:'f'},h('span',{class:'fl'},'沖煮筆記'),R.brewNote));
+      h('label',{class:'f'},h('span',{class:'fl'},'沖煮方式'),R.method));
     const sync=()=>{brew.hidden=!R.useBrew.checked;const a=ratioAuto({coffeeG:R.coffeeG.value,waterG:R.waterG.value,iceG:R.iceG.value});ratioHint.textContent=a?'自動：'+a+'（（水＋冰）÷ 粉）':''};
     const fill=(src,keepAll)=>{
       ['dripper','kettle','grinder','grind','temp','method','sensory','serve','drinkWay','ratio','coffeeG','waterG','iceG'].forEach(k=>{setV(R[k],src[k])});
@@ -617,7 +614,7 @@ function openLogForm(o){
     const prefill=()=>{
       const id=R.itemId.value,it=S.items[id];if(!it)return;
       const prev=logsOf(id).slice(-1)[0],p=prefs().defaults;
-      if(prev){fill({...prev,sensory:'',useBrew:prev.useBrew});note.hidden=false;note.textContent='已帶入上一次（#'+logsOf(id).length+'，'+md(prev.date)+'）的參數，改你想測試的就好。感官筆記請重新寫。'}
+      if(prev){fill({...prev,sensory:'',useBrew:prev.useBrew});note.hidden=false;note.textContent='已帶入上一次（#'+logsOf(id).length+'，'+md(prev.date)+'）的參數，改你想測試的就好。筆記請重新寫。'}
       else{fill({dripper:p.dripper,kettle:p.kettle,grinder:p.grinder,useBrew:it.type==='bean',drinkWay:it.drinkWay});note.hidden=true}
     };
     if(ex)fill(ex);else prefill();
@@ -636,7 +633,7 @@ function openLogForm(o){
       R.share.replaceChildren(h('option',{value:''},'不共用（自己寫）'),...cands.map(l=>h('option',{value:l.id},'#'+(all.findIndex(x=>x.id===l.id)+1)+' '+[l.slot,l.drinkWay||l.serve].filter(Boolean).join(' · '))));
       R.share.value=cands.some(l=>l.id===cur)?cur:'';
       R.share.disabled=!!isSource;
-      shareHint.textContent=isSource?'其他紀錄正在共用這一筆的感官筆記，所以這一筆要自己寫。':(cands.length?'同一天、同一支咖啡有其他紀錄時，可以選擇共用那一筆的感官筆記。':'');
+      shareHint.textContent=isSource?'其他紀錄正在共用這一筆的筆記，所以這一筆要自己寫。':(cands.length?'同一天、同一支咖啡有其他紀錄時，可以選擇共用那一筆的筆記。':'');
       syncShare();
     };
     const syncShare=()=>{
@@ -653,7 +650,7 @@ function openLogForm(o){
       const id=R.itemId.value;if(!S.items[id]){err.textContent='請選擇咖啡。';return}
       const use=R.useBrew.checked;
       const l={...(ex||{}),id:ex?ex.id:uid(),itemId:id,date:R.date.value,slot:R.slot.value,serve:R.serve.value.trim(),useBrew:use,sensory:(R.sensory.disabled&&R.sensory.dataset.own!==undefined?R.sensory.dataset.own:R.sensory.value).trim(),sensoryFrom:R.share.value||'',rating:R.rating.value?+R.rating.value:'',sour:R.sour.value?+R.sour.value:'',sweet:R.sweet.value?+R.sweet.value:'',bitter:R.bitter.value?+R.bitter.value:'',ord:ex&&ex.ord?ex.ord:Date.now()};
-      if(use){['dripper','kettle','grinder','ratio','grind','temp','method','brewNote'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});}
+      if(use){['dripper','kettle','grinder','ratio','grind','temp','method'].forEach(k=>l[k]=R[k].value.trim());['coffeeG','waterG','iceG'].forEach(k=>{const v=R[k].value.trim();l[k]=v===''||isNaN(+v)?'':+v});}
       l.drinkWay=R.drinkWay.value.trim();
       if(R.cmp){S.cmp=S.cmp||{};S.cmp[l.id]=R.cmp.value}
       putLog(l);S.sel=l.date;S.month=l.date.slice(0,7);
@@ -668,8 +665,8 @@ function openLogForm(o){
         R.cmp?h('label',{class:'f'},h('span',{class:'fl'},'跟哪一筆比較（只在卡片上顯示差異）'),R.cmp):null,
         h('div',{class:'f'},h('span',{class:'fl'},'整體評價'),R.rating),
         h('div',{class:'f'},h('span',{class:'fl'},'酸／甜／苦（0～5，沒有可不填）'),R.sour,R.sweet,R.bitter),
-        h('label',{class:'f'},h('span',{class:'fl'},'感官筆記與哪一筆共用'),R.share,shareHint),
-        h('label',{class:'f'},h('span',{class:'fl'},'感官筆記'),R.sensory),
+        h('label',{class:'f'},h('span',{class:'fl'},'筆記與哪一筆共用'),R.share,shareHint),
+        h('label',{class:'f'},h('span',{class:'fl'},'筆記'),R.sensory),
         err,
         h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消'),
           ex?h('button',{class:'btn danger sp',type:'button',onclick:async()=>{if(await confirmDlg('刪除這筆紀錄？')){delLog(ex.id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除'):null))];
