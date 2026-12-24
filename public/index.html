@@ -101,7 +101,7 @@ select option{color:var(--ink)}
 .stars .star.on{color:#d99a1f}
 .ro-stars{color:#d99a1f;letter-spacing:1px;font-size:14px}
 .ro-stars i{font-style:normal;color:var(--line)}
-.taste-in{display:grid;grid-template-columns:2em 1fr 2.2em auto;align-items:center;gap:8px}
+.taste-in{display:grid;grid-template-columns:2em minmax(0,1fr) 2.2em auto;align-items:center;gap:8px}
 .taste-in input[type=range]{width:100%;accent-color:var(--accent)}
 .taste-in .tv{text-align:center;font-variant-numeric:tabular-nums}
 .taste-ro{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
@@ -120,10 +120,10 @@ select option{color:var(--ink)}
 
 <style>
 .scrim{position:fixed;inset:0;background:rgba(10,16,14,.5);z-index:50;display:flex;justify-content:flex-end}
-.sheet{background:var(--bg);width:min(780px,100%);height:100%;overflow:auto;overscroll-behavior:contain}
+.sheet{background:var(--bg);width:min(780px,100%);height:100%;overflow:auto;overflow-x:hidden;overscroll-behavior:contain}
 .sh-head{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
 .sh-head h2{margin:0;font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pad{padding:16px 16px 60px;display:grid;gap:18px}
+.pad{padding:16px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .noscroll{overflow:hidden}
 .sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 .sec-h h3{margin:0;font-size:16px}
@@ -150,13 +150,14 @@ select option{color:var(--ink)}
 .txt{white-space:pre-wrap;overflow-wrap:anywhere}
 .lbl{font-size:12px;color:var(--muted);margin-bottom:1px}
 .txt a{color:var(--accent)}
-.form{display:grid;gap:14px}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:12px}
 .f{display:grid;gap:4px;align-content:start;min-width:0}
 .f.wide{grid-column:1/-1}
 .fl{font-size:13px;color:var(--muted)}
 .fh{font-size:12px;color:var(--muted)}
 .f input,.f select,.f textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:16px;min-width:0}
+.f input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-height:42px}
 .f textarea{min-height:84px;resize:vertical}
 .brew{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:color-mix(in srgb,var(--ink) 3%,var(--bg))}
 .brew[hidden]{display:none}
