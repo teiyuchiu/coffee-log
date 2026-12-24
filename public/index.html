@@ -108,7 +108,10 @@ select option{color:var(--ink)}
 .meter{display:inline-flex;gap:2px;vertical-align:middle;margin-left:4px}
 .meter b{width:9px;height:9px;border-radius:2px;background:var(--line)}
 .meter b.on{background:var(--c,var(--accent))}
-.best{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:var(--surface)}
+.best{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 10px;font-size:13px;background:var(--surface);display:grid;gap:8px}
+.best-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.best-info{min-width:0;flex:1 1 180px}
+.tip-box{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;background:var(--surface)}
 .icard{text-align:left;cursor:pointer;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surface);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;height:100%;min-height:166px;box-sizing:border-box}
 .icard:hover{border-color:var(--muted);border-left-color:var(--c)}
 .icard h3{margin:0;font-size:16px;line-height:1.35}
@@ -500,10 +503,23 @@ function subCard(it,l,i,all){
     noteOf(l).from?h('div',null,h('div',{class:'lbl'},'筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
     null);
 }
+const RECIPE_KEYS=['useBrew','drinkWay','serve','dripper','kettle','grinder','grind','temp','coffeeG','waterG','iceG','method'];
+function recipeSig(l){return RECIPE_KEYS.map(k=>k==='useBrew'?(l.useBrew===false?'0':'1'):String(l[k]??'').trim()).join('|')}
+function bestGroups(ls){
+  const rated=ls.filter(l=>hasN(l.rating));if(!rated.length)return null;
+  const top=Math.max(...rated.map(l=>+l.rating)),m=new Map();
+  rated.filter(l=>+l.rating===top).forEach(l=>{const k=recipeSig(l),g=m.get(k);if(g){g.n++;g.log=l}else m.set(k,{log:l,n:1})});
+  return{top,groups:[...m.values()].sort((a,b)=>(b.log.date||'').localeCompare(a.log.date||'')||(b.log.ord||0)-(a.log.ord||0)).slice(0,3)};
+}
 function bestBox(ls){
-  const b=bestLog(ls);if(!b)return null;
-  const n=ls.findIndex(x=>x.id===b.id)+1,sm=logSummary(b);
-  return h('div',{class:'best'},h('b',null,'最高分 '),roStars(+b.rating),' ',h('span',{class:'muted'},'#'+n+'・'+md(b.date)+(sm?'・':'')),sm||'',b.useBrew===false?'':(b.dripper?h('span',{class:'muted'},'・'+b.dripper):null));
+  const bg=bestGroups(ls);if(!bg)return null;
+  const can=bg.top>=4,rows=bg.groups.map(g=>{
+    const b=g.log,n=ls.findIndex(x=>x.id===b.id)+1,sm=logSummary(b);
+    return h('div',{class:'best-row'},
+      h('div',{class:'best-info'},roStars(+b.rating),' ',h('span',{class:'muted'},'#'+n+'・'+md(b.date)+(g.n>1?'・共 '+g.n+' 杯':'')+(b.drinkWay||b.serve?'・'+[b.drinkWay,b.serve].filter(Boolean).join(' '):'')),h('div',null,sm||'',b.useBrew===false?'':(b.dripper?h('span',{class:'muted'},(sm?'・':'')+b.dripper):null))),
+      can&&b.useBrew!==false?h('button',{type:'button',class:'btn sm',onclick:()=>openLogForm({itemId:b.itemId,recipeFrom:b.id})},'用這組配方'):null);
+  });
+  return h('div',{class:'best'},h('b',null,can?'最佳配方':'最高分'),...rows);
 }
 function openDetail(id){
   openSheet({title:(S.items[id]||{}).name||'',kind:'detail',build:rec=>{
@@ -575,6 +591,21 @@ function openItemForm(item,opts){
   }});
 }
 
+const TIP_KEYS=[['grind','研磨'],['temp','水溫'],['coffeeG','粉重'],['waterG','水量'],['iceG','冰塊'],['dripper','濾杯'],['kettle','手沖壺'],['grinder','磨豆機'],['method','沖煮方式']];
+function tipFor(itemId){
+  const ls=logsOf(itemId);
+  for(let i=ls.length-1;i>0;i--){
+    const a=ls[i-1],b=ls[i];
+    if(a.useBrew===false||b.useBrew===false||(a.serve||'')!==(b.serve||'')||(a.drinkWay||'')!==(b.drinkWay||''))continue;
+    const ch=TIP_KEYS.filter(([k])=>String(a[k]??'')!==String(b[k]??''));
+    if(ch.length!==1)continue;
+    const eff=[['rating','評價','★'],['sour','酸',''],['sweet','甜',''],['bitter','苦','']].filter(([k])=>hasN(a[k])&&hasN(b[k])&&+a[k]!==+b[k]).map(([k,l,u])=>l+' '+a[k]+u+' → '+b[k]+u);
+    if(!eff.length)continue;
+    const [k,l]=ch[0];
+    return'上一次只調了'+l+'（'+(has(a[k])?a[k]:'—')+' → '+(has(b[k])?b[k]:'—')+'）：'+eff.join('、')+'。';
+  }
+  return null;
+}
 function openLogForm(o){
   o=o||{};
   const ex=o.logId?S.logs[o.logId]:null;
@@ -583,7 +614,7 @@ function openLogForm(o){
   if(!ex&&!items.length&&!o.itemId){openItemForm(null,{type:o.type||'bean',after:it=>openLogForm({...o,itemId:it.id})});toast('先建立一支咖啡，再記錄喝的紀錄');return}
   const R={};
   openSheet({title:ex?'編輯紀錄':'新增紀錄',kind:'form',build:rec=>{
-    const err=h('p',{class:'err',role:'alert'}),note=h('div',{class:'note-ok',hidden:true});
+    const err=h('p',{class:'err',role:'alert'}),note=h('div',{class:'note-ok',hidden:true}),tipEl=h('div',{class:'tip-box',hidden:true});
     const itemOpts=items.filter(i=>!o.type||i.type===o.type||i.id===(ex&&ex.itemId)||i.id===o.itemId).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
     const allOpts=(itemOpts.length?itemOpts:items);
     R.itemId=selectEl([...allOpts.map(i=>[i.id,'['+TYPES[i.type].label+'] '+i.name]),['__new','＋ 新增咖啡…']],ex?ex.itemId:(o.itemId||allOpts[0].id),'f-item');
@@ -617,7 +648,9 @@ function openLogForm(o){
       if(prev){fill({...prev,sensory:'',useBrew:prev.useBrew});note.hidden=false;note.textContent='已帶入上一次（#'+logsOf(id).length+'，'+md(prev.date)+'）的參數，改你想測試的就好。筆記請重新寫。'}
       else{fill({dripper:p.dripper,kettle:p.kettle,grinder:p.grinder,useBrew:it.type==='bean',drinkWay:it.drinkWay});note.hidden=true}
     };
-    if(ex)fill(ex);else prefill();
+    const showTip=()=>{const t=ex?null:tipFor(R.itemId.value);tipEl.hidden=!t;tipEl.replaceChildren(...(t?[h('b',null,'小提示　'),t]:[]))};
+    if(ex)fill(ex);else if(o.recipeFrom&&S.logs[o.recipeFrom]){const rf=S.logs[o.recipeFrom];fill({...rf,sensory:''});note.hidden=false;note.textContent='已帶入 #'+(logsOf(rf.itemId).findIndex(x=>x.id===rf.id)+1)+'（'+md(rf.date)+'，'+rf.rating+' 顆星）的配方，改你想測試的就好。筆記請重新寫。'}else prefill();
+    showTip();R.itemId.addEventListener('change',showTip);
     ['coffeeG','waterG','iceG'].forEach(k=>R[k].addEventListener('input',sync));
     R.useBrew.addEventListener('change',sync);
     R.itemId.addEventListener('change',()=>{
@@ -658,6 +691,7 @@ function openLogForm(o){
     };
     return[head(rec,ex?'編輯紀錄':'新增紀錄'),
       h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
+        tipEl,
         note,
         h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡'),R.itemId),h('label',{class:'f'},h('span',{class:'fl'},'日期'),R.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),R.slot),h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),R.serve),h('label',{class:'f'},h('span',{class:'fl'},'飲用方式'),dw)),
         h('label',{class:'chk',for:'f-usebrew'},R.useBrew,'記錄手沖參數'),
