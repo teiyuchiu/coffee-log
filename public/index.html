@@ -144,6 +144,8 @@ select option{color:var(--ink)}
 .tools{font-size:12px;color:var(--muted)}
 .diff{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
 .diff span{color:var(--ink)}
+.cmp{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.cmpsel{font:inherit;font-size:13px;color:var(--muted);padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:100%}
 .diff span::before{content:"Δ ";color:var(--accent);font-family:var(--font-mono)}
 .txt{white-space:pre-wrap;overflow-wrap:anywhere}
 .lbl{font-size:12px;color:var(--muted);margin-bottom:1px}
@@ -465,19 +467,37 @@ function diffLogs(p,c){
   if((p.method||'')!==(c.method||''))o.push('沖煮方式不同');
   return o;
 }
+function scoreDiff(p,c){
+  const o=[],chk=(l,a,b,u)=>{if(String(a??'')!==String(b??''))o.push(l+' '+(has(a)?a+u:'—')+' → '+(has(b)?b+u:'—'))};
+  chk('評價',p.rating,c.rating,'★');chk('酸',p.sour,c.sour,'');chk('甜',p.sweet,c.sweet,'');chk('苦',p.bitter,c.bitter,'');
+  return o;
+}
+function cmpBox(l,all){
+  if(all.length<2)return null;
+  S.cmp=S.cmp||{};
+  const out=h('div'),sel=h('select',{class:'cmpsel','aria-label':'選一筆來比較'},h('option',{value:''},'比較…（選一筆）'),
+    all.filter(x=>x.id!==l.id).map(x=>h('option',{value:x.id},'#'+(all.indexOf(x)+1)+'　'+md(x.date)+'（'+wdOf(x.date)+'）'+(x.drinkWay?'　'+x.drinkWay:''))));
+  const draw=()=>{
+    const o=all.find(x=>x.id===S.cmp[l.id]);sel.value=o?o.id:'';
+    if(!o){out.replaceChildren();return}
+    const d=diffLogs(o,l).concat(scoreDiff(o,l));
+    out.replaceChildren(h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+(all.indexOf(o)+1)+' 相比'),...(d.length?d.map(x=>h('span',null,x)):[h('span',{class:'muted'},'沒有差異')])));
+  };
+  sel.onchange=()=>{S.cmp[l.id]=sel.value;draw()};draw();
+  return h('div',{class:'cmp'},sel,out);
+}
 function subCard(it,l,i,all){
   const rest=restAt(it,l.date),ps=[];
   const P=(k,v)=>has(v)&&ps.push(h('span',{class:'p'},h('i',null,k),v));
   if(l.useBrew!==false){P('研磨',l.grind);P('粉',has(l.coffeeG)?l.coffeeG+'g':'');P('水',has(l.waterG)?l.waterG+'g':'');P('冰',has(l.iceG)?l.iceG+'g':'');P('粉水比',ratioOf(l));P('水溫',l.temp)}
   const tools=[l.dripper,l.kettle,l.grinder].filter(Boolean).join(' · ');
-  const d=diffLogs(all[i-1],l);
   return h('article',{class:'sub',style:'--c:'+tcol(it.type)},
     h('div',{class:'sub-h'},h('span',{class:'n'},'#'+(i+1)),h('span',{class:'d'},md(l.date)+'（'+wdOf(l.date)+'）'),l.slot?h('span',{class:'muted'},l.slot):null,l.drinkWay?h('span',{class:'pill'},l.drinkWay):null,hasN(l.rating)?roStars(+l.rating):null,
       h('button',{class:'btn sm sp',type:'button',onclick:()=>openLogForm({logId:l.id})},'編輯')),
     ps.length?h('div',{class:'params'},ps):null,
     tasteRo(l),
     l.useBrew!==false&&tools?h('div',{class:'tools'},tools):null,
-    i>0&&d.length?h('div',{class:'diff'},h('span',{class:'muted'},'與 #'+i+' 相比'),d.map(x=>h('span',null,x))):null,
+    cmpBox(l,all),
     l.method?h('div',null,h('div',{class:'lbl'},'沖煮方式'),h('div',{class:'txt'},l.method)):null,
     noteOf(l).from?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt muted'},'同 #'+(all.findIndex(x=>x.id===noteOf(l).from.id)+1)+'（共用，內容只顯示在那一筆）')):(noteOf(l).text?h('div',null,h('div',{class:'lbl'},'感官筆記'),h('div',{class:'txt'},noteOf(l).text)):null),
     null);
