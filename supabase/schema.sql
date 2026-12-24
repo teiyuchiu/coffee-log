@@ -73,6 +73,10 @@ create table if not exists public.settings (
 alter table public.coffees add column if not exists refs text;
 alter table public.coffees add column if not exists estate text;
 alter table public.brews add column if not exists sensory_from text;
+alter table public.brews add column if not exists rating smallint check (rating between 1 and 5);
+alter table public.brews add column if not exists sour   smallint check (sour   between 0 and 5);
+alter table public.brews add column if not exists sweet  smallint check (sweet  between 0 and 5);
+alter table public.brews add column if not exists bitter smallint check (bitter between 0 and 5);
 alter table public.coffees add column if not exists finished_date date;
 update public.coffees c
    set refs = sub.r
@@ -114,6 +118,10 @@ comment on column public.brews.grind        is '研磨度';
 comment on column public.brews.temp         is '水溫';
 comment on column public.brews.method       is '沖煮方式';
 comment on column public.brews.sensory      is '感官筆記';
+comment on column public.brews.rating is '整體評價（1～5 顆星，空白＝沒評）';
+comment on column public.brews.sour   is '酸（0～5，空白＝沒評）';
+comment on column public.brews.sweet  is '甜（0～5，空白＝沒評）';
+comment on column public.brews.bitter is '苦（0～5，空白＝沒評）';
 comment on column public.brews.sensory_from is '與哪一筆測試共用感官筆記（那一筆的 id）';
 comment on column public.brews.refs         is '（舊）網路資料，已搬到 coffees.refs';
 

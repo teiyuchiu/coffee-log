@@ -20,7 +20,7 @@ const BREW = [
   ['coffeeG', 'coffee_g', 'num'], ['waterG', 'water_g', 'num'], ['iceG', 'ice_g', 'num'],
   ['ratio', 'ratio', 'text'], ['grind', 'grind', 'text'], ['temp', 'temp', 'text'],
   ['method', 'method', 'text'], ['sensory', 'sensory', 'text'], ['sensoryFrom', 'sensory_from', 'text'], ['refs', 'refs', 'text'],
-  ['drinkWay', 'drink_way', 'text'], ['ord', 'ord', 'int'],
+  ['drinkWay', 'drink_way', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['ord', 'ord', 'int'],
 ];
 const TABLES = {
   coffeeItems: { table: 'coffees', map: COFFEE, key: 'id' },
@@ -38,13 +38,14 @@ function passOk(given) {
   return crypto.timingSafeEqual(sha(String(given).trim()), sha(want));
 }
 
+const SCORE_COLS = new Set(['rating', 'sour', 'sweet', 'bitter']);
 function toRow(obj, map) {
   const row = {};
   for (const [k, col, kind] of map) {
     let v = obj[k];
     if (v === undefined || v === null || v === '') { row[col] = kind === 'bool' ? true : null; continue; }
     if (kind === 'num') { v = Number(v); row[col] = Number.isFinite(v) ? v : null; }
-    else if (kind === 'int') { v = Math.trunc(Number(v)); row[col] = Number.isFinite(v) ? v : null; }
+    else if (kind === 'int') { v = Math.trunc(Number(v)); row[col] = Number.isFinite(v) ? (SCORE_COLS.has(col) ? Math.min(5, Math.max(col === 'rating' ? 1 : 0, v)) : v) : null; }
     else if (kind === 'date') row[col] = DATE_RE.test(String(v)) ? String(v) : null;
     else if (kind === 'bool') row[col] = v === true || v === 'true';
     else row[col] = String(v);
