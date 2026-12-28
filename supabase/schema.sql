@@ -78,6 +78,11 @@ alter table public.brews add column if not exists sour   smallint check (sour   
 alter table public.brews add column if not exists sweet  smallint check (sweet  between 0 and 5);
 alter table public.brews add column if not exists bitter smallint check (bitter between 0 and 5);
 alter table public.coffees add column if not exists finished_date date;
+alter table public.coffees add column if not exists visited boolean not null default true;
+alter table public.coffees add column if not exists map_url text;
+alter table public.coffees add column if not exists map_img text;
+alter table public.coffees add column if not exists map_info text;
+alter table public.brews add column if not exists dish text;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
