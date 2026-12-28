@@ -438,35 +438,19 @@ function calView(){
 
 /* ---------- lists ---------- */
 function setFinished(it,on,rec,date){putItem({...it,finishedDate:on?(date||today()):''});if(rec)closeSheet(rec);renderAll();toast(on?'已完豆，卡片移到最下面的「已完豆」':'已取消完豆')}
-const mapHref=c=>c.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(c.name||''));
 const drinksOf=cid=>Object.values(S.items).filter(i=>i.cafeId===cid);
-async function fetchMapPreview(url){
-  try{const r=await fetch('/api/preview?url='+encodeURIComponent(url),{headers:{'x-passcode':getPass()}});if(!r.ok)return null;return await r.json()}catch(e){return null}
-}
-async function refreshMapPreview(id,quiet){
-  const c=S.cafes[id];if(!c||!c.mapUrl)return;
-  const p=await fetchMapPreview(c.mapUrl);
-  const cur=S.cafes[id];if(!cur||cur.mapUrl!==c.mapUrl)return;
-  if(p&&(p.image||p.description||p.title)){putCafe({...cur,mapImg:p.image||'',mapInfo:[p.title,p.description].filter(Boolean).join('｜').slice(0,300)});renderAll();if(!quiet)toast('已抓到地圖預覽')}
-  else if(!quiet)toast('這個連結抓不到預覽，已保留連結。');
-}
 function cafeBlock(c,rec){
   const wish=c.visited===false;
   return h('div',{class:'mapbox'},
-    h('div',{class:'ic-line'},h('b',null,'咖啡廳　'),c.name),
-    c.mapImg?h('img',{class:'map-img',src:c.mapImg,alt:'',loading:'lazy',referrerpolicy:'no-referrer',onerror:e=>e.target.remove()}):null,
-    c.mapInfo?h('div',{class:'muted',style:'font-size:13px'},c.mapInfo):null,
+    h('div',{class:'ic-line'},h('b',null,'咖啡廳　'),c.name+(wish?'（想去）':'')),
     c.note?h('div',{class:'txt',style:'margin-top:6px'},c.note):null,
     h('div',{class:'actions',style:'margin-top:8px'},
-      h('a',{class:'btn sm',href:mapHref(c),target:'_blank',rel:'noopener'},'在 Google 地圖開啟'),
       wish?h('button',{class:'btn primary sm',type:'button',onclick:()=>{putCafe({...c,visited:true});if(rec)closeSheet(rec);renderAll();toast('已移到「去過」，可以接著記錄你喝的咖啡');openItemForm(null,{type:'can',cafeId:c.id})}},'去過了'):null,
-      c.mapUrl?h('button',{class:'btn sm',type:'button',onclick:()=>refreshMapPreview(c.id)},'重新抓取預覽'):null,
       h('button',{class:'btn sm',type:'button',onclick:()=>openCafeForm(c)},'編輯咖啡廳')));
 }
 function cafeCard(c){
   const n=drinksOf(c.id).length,wish=c.visited===false;
   return h('button',{class:'icard wish',type:'button',style:'--c:'+tcol('can'),onclick:()=>openCafeDetail(c.id)},
-    c.mapImg?h('img',{class:'ic-img',src:c.mapImg,alt:'',loading:'lazy',referrerpolicy:'no-referrer',onerror:e=>e.target.remove()}):null,
     h('h3',null,c.name),
     h('div',{class:'ic-foot'},h('span',null,wish?'想去':'去過'),h('span',{class:'muted'},n+' 款咖啡')));
 }
@@ -490,22 +474,18 @@ function openCafeForm(c,opts){
   openSheet({title:isNew?'新增咖啡廳':'編輯咖啡廳',kind:'form',build:rec=>{
     const err=h('p',{class:'err',role:'alert'});
     R.name=h('input',{type:'text',id:'f-cname',value:base.name||'',placeholder:'例：Coffee Underwater',autocomplete:'off'});
-    R.mapUrl=h('input',{type:'url',id:'f-cmap',value:base.mapUrl||'',placeholder:'貼上 Google 地圖分享連結',autocomplete:'off',inputmode:'url'});
     R.visited=h('input',{type:'checkbox',id:'f-cvisited'});R.visited.checked=isNew?!opts.wish:base.visited!==false;
     R.note=h('textarea',{id:'f-cnote',value:base.note||'',placeholder:'營業時間、座位、氣氛、想點什麼…'});
     const save=()=>{
       const name=R.name.value.trim();if(!name){err.textContent='請輸入咖啡廳名稱。';R.name.focus();return}
-      const o={...base,name,mapUrl:R.mapUrl.value.trim(),visited:R.visited.checked,note:R.note.value.trim()};
-      const mapChanged=o.mapUrl!==(base.mapUrl||'');if(mapChanged){o.mapImg='';o.mapInfo=''}
+      const o={...base,name,visited:R.visited.checked,note:R.note.value.trim()};
       if(isNew){o.id=uid();o.createdAt=Date.now()}
       putCafe(o);closeSheet(rec);renderAll();toast('已儲存');
-      if(mapChanged&&o.mapUrl)refreshMapPreview(o.id);
       if(opts.after)opts.after(o);
     };
     return[head(rec,isNew?'新增咖啡廳':'編輯咖啡廳'),
       h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
         h('label',{class:'f'},h('span',{class:'fl'},'咖啡廳名稱'),R.name),
-        h('label',{class:'f'},h('span',{class:'fl'},'Google 地圖連結'),R.mapUrl,h('span',{class:'fh'},'貼上後會嘗試抓店家預覽；抓不到也會保留連結')),
         h('label',{class:'chk'},R.visited,'已經去過（取消勾選＝放進「想去」清單）'),
         h('label',{class:'f'},h('span',{class:'fl'},'備註'),R.note),
         err,h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消')))];
@@ -644,7 +624,6 @@ function openDetail(id){
     return[head(rec,nm(it),h('button',{class:'btn sm',type:'button',onclick:()=>openItemForm(it)},'編輯咖啡')),
       h('div',{class:'pad'},
         h('div',null,typeChip(it.type)),
-        cafeOf(it)?cafeBlock(cafeOf(it),rec):null,
         h('dl',{class:'info'},FIELDS.map(f=>dd(f[0],f[1],f[4])),it.finishedDate?h('div',null,h('dt',null,'完豆日'),h('dd',null,it.finishedDate.replace(/-/g,'/'))):null),
         h('section',null,h('div',{class:'sec-h'},h('h3',null,(isBean?'測試紀錄':'飲用紀錄')+'（'+ls.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({itemId:id,date:today()})},'＋ 新增'+(isBean?'測試':'紀錄'))),
           bestBox(ls),waysBar,listBox),
