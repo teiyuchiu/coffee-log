@@ -4,6 +4,9 @@
 const crypto = require('crypto');
 
 // [jsonKey, column, kind]
+const CAFE = [
+  ['id', 'id', 'text'], ['name', 'name', 'text'], ['visited', 'visited', 'bool'], ['mapUrl', 'map_url', 'text'], ['mapImg', 'map_img', 'text'], ['mapInfo', 'map_info', 'text'], ['note', 'note', 'text'], ['createdAt', 'created_ms', 'int'],
+];
 const COFFEE = [
   ['id', 'id', 'text'], ['name', 'name', 'text'], ['type', 'type', 'text'],
   ['buyForm', 'buy_form', 'text'], ['buyDate', 'buy_date', 'date'], ['roastDate', 'roast_date', 'date'],
@@ -12,7 +15,7 @@ const COFFEE = [
   ['flavor', 'flavor', 'text'], ['note', 'note', 'text'], ['variety', 'variety', 'text'],
   ['origin', 'origin', 'text'], ['altitude', 'altitude', 'text'], ['drinkWay', 'drink_way', 'text'],
   ['shop', 'shop', 'text'], ['refs', 'refs', 'text'], ['finishedDate', 'finished_date', 'date'], ['createdAt', 'created_ms', 'int'],
-  ['visited', 'visited', 'bool'], ['mapUrl', 'map_url', 'text'], ['mapImg', 'map_img', 'text'], ['mapInfo', 'map_info', 'text'],
+  ['cafeId', 'cafe_id', 'text'],
 ];
 const BREW = [
   ['id', 'id', 'text'], ['itemId', 'coffee_id', 'text'], ['date', 'date', 'date'],
@@ -21,11 +24,12 @@ const BREW = [
   ['coffeeG', 'coffee_g', 'num'], ['waterG', 'water_g', 'num'], ['iceG', 'ice_g', 'num'],
   ['ratio', 'ratio', 'text'], ['grind', 'grind', 'text'], ['temp', 'temp', 'text'],
   ['method', 'method', 'text'], ['sensory', 'sensory', 'text'], ['sensoryFrom', 'sensory_from', 'text'], ['refs', 'refs', 'text'],
-  ['drinkWay', 'drink_way', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['dish', 'dish', 'text'], ['ord', 'ord', 'int'],
+  ['drinkWay', 'drink_way', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['ord', 'ord', 'int'],
 ];
 const TABLES = {
   coffeeItems: { table: 'coffees', map: COFFEE, key: 'id' },
   coffeeLogs: { table: 'brews', map: BREW, key: 'id' },
+  coffeeCafes: { table: 'cafes', map: CAFE, key: 'id' },
   coffeeSettings: { table: 'settings', map: null, key: 'key' },
 };
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;

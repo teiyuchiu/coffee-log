@@ -78,11 +78,19 @@ alter table public.brews add column if not exists sour   smallint check (sour   
 alter table public.brews add column if not exists sweet  smallint check (sweet  between 0 and 5);
 alter table public.brews add column if not exists bitter smallint check (bitter between 0 and 5);
 alter table public.coffees add column if not exists finished_date date;
-alter table public.coffees add column if not exists visited boolean not null default true;
-alter table public.coffees add column if not exists map_url text;
-alter table public.coffees add column if not exists map_img text;
-alter table public.coffees add column if not exists map_info text;
-alter table public.brews add column if not exists dish text;
+-- 咖啡廳：店家資訊共用（地圖連結／預覽、去過或想去、備註），店內每一款咖啡掛在 coffees.cafe_id
+create table if not exists public.cafes (
+  id         text primary key,
+  name       text not null,
+  visited    boolean not null default true,
+  map_url    text,
+  map_img    text,
+  map_info   text,
+  note       text,
+  created_ms bigint,
+  updated_at timestamptz not null default now()
+);
+alter table public.coffees add column if not exists cafe_id text;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
@@ -135,10 +143,11 @@ comment on column public.brews.refs         is '（舊）網路資料，已搬�
 alter table public.coffees  enable row level security;
 alter table public.brews    enable row level security;
 alter table public.settings enable row level security;
+alter table public.cafes    enable row level security;
 
 -- ============ 5b. 只讓伺服器用的 service_role 角色存取（新專案不會自動授權）============
 grant usage on schema public to service_role;
-grant select, insert, update, delete on public.coffees, public.brews, public.settings to service_role;
+grant select, insert, update, delete on public.coffees, public.brews, public.settings, public.cafes to service_role;
 
 -- ============ 6. 若之前跑過舊版的 docs 表，把資料搬過來 ============
 do $$
