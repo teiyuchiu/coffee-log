@@ -175,6 +175,7 @@ select option{color:var(--ink)}
 .f textarea{min-height:84px;resize:vertical}
 .brew{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px;background:color-mix(in srgb,var(--ink) 3%,var(--bg))}
 .brew[hidden]{display:none}
+.cafe-ul{margin:6px 0 8px;padding-left:18px;font-size:14px}.cafe-ul.big{font-size:15px;line-height:1.9}.linkbtn{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}.cafe-logs{display:grid;gap:8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg-b{flex:1 1 auto;min-width:0;padding:9px 10px;border:1px solid var(--line);background:var(--surface);border-radius:10px;cursor:pointer;color:var(--ink)}.seg-b.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .chk{display:flex;gap:8px;align-items:center;font-weight:500}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
@@ -449,20 +450,28 @@ function cafeBlock(c,rec){
       h('button',{class:'btn sm',type:'button',onclick:()=>openCafeForm(c)},'編輯咖啡廳')));
 }
 function cafeCard(c){
-  const n=drinksOf(c.id).length,wish=c.visited===false;
-  return h('button',{class:'icard wish',type:'button',style:'--c:'+tcol('can'),onclick:()=>openCafeDetail(c.id)},
+  const ds=drinksOf(c.id),wish=c.visited===false;
+  const lastD=ds.flatMap(d=>logsOf(d.id)).map(l=>l.date).sort().pop();
+  return h('button',{class:'icard'+(wish?' wish':''),type:'button',style:'--c:'+tcol('can'),onclick:()=>openCafeDetail(c.id)},
     h('h3',null,c.name),
-    h('div',{class:'ic-foot'},h('span',null,wish?'想去':'去過'),h('span',{class:'muted'},n+' 款咖啡')));
+    ds.length?h('ul',{class:'cafe-ul'},...ds.map(d=>h('li',null,d.name))):null,
+    h('div',{class:'ic-foot'},h('span',null,ds.length+' 款咖啡'),h('span',{class:'muted'},wish?'想去':(lastD?'最近 '+md(lastD):''))));
 }
 function openCafeDetail(id){
   openSheet({title:(S.cafes[id]||{}).name||'',kind:'detail',build:rec=>{
     const c=S.cafes[id];if(!c)return false;
-    const ds=drinksOf(id);
+    const ds=drinksOf(id),ids=new Set(ds.map(d=>d.id));
+    const logs=Object.values(S.logs).filter(l=>ids.has(l.itemId)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ord||0)-(a.ord||0));
     return[head(rec,c.name,h('button',{class:'btn sm',type:'button',onclick:()=>openCafeForm(c)},'編輯咖啡廳')),
       h('div',{class:'pad'},
-        cafeBlock(c,rec),
-        h('section',null,h('div',{class:'sec-h'},h('h3',null,'這間店的咖啡（'+ds.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openItemForm(null,{type:'can',cafeId:c.id})},'＋ 新增咖啡')),
-          ds.length?h('div',{class:'cards'},...ds.map(itemCard)):h('p',{class:'muted'},'還沒有記錄這間店的咖啡。')),
+        c.visited===false?cafeBlock(c,rec):(c.note?h('div',{class:'txt'},c.note):null),
+        h('section',null,h('div',{class:'sec-h'},h('h3',null,'咖啡（'+ds.length+' 款）'),h('button',{class:'btn sm',type:'button',onclick:()=>openItemForm(null,{type:'can',cafeId:c.id})},'＋ 新增咖啡')),
+          ds.length?h('ul',{class:'cafe-ul big'},...ds.map(d=>h('li',null,h('button',{class:'linkbtn',type:'button',onclick:()=>openDetail(d.id)},d.name),logsOf(d.id).length?h('span',{class:'muted'},'　'+logsOf(d.id).length+' 杯'):null))):h('p',{class:'muted'},'還沒有記錄這間店的咖啡。')),
+        h('section',null,h('div',{class:'sec-h'},h('h3',null,'飲用紀錄（'+logs.length+'）'),ds.length?h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({type:'can',itemId:ds[0].id})},'＋ 新增紀錄'):null),
+          logs.length?h('div',{class:'cafe-logs'},...logs.map(l=>{const it=S.items[l.itemId],n=noteOf(l).text;
+            return h('button',{class:'logrow',type:'button',onclick:()=>openLogForm({logId:l.id})},
+              h('span',{class:'lr-top'},h('b',null,md(l.date)+'（'+wdOf(l.date)+'）'),h('b',null,it.name),l.serve?h('span',{class:'pill'},l.serve):null,hasN(l.rating)?roStars(+l.rating):null),
+              n?h('span',{class:'lr-note'},n):null)})):h('p',{class:'muted'},'還沒有飲用紀錄。')),
         h('div',{style:'display:flex;justify-content:flex-end'},h('button',{class:'btn danger sm',type:'button',onclick:async()=>{
           if(!await confirmDlg('刪除咖啡廳「'+c.name+'」？這間店的 '+ds.length+' 款咖啡會保留，名稱會改成「店名＋咖啡名」。','刪除'))return;
           ds.forEach(i=>putItem({...i,cafeId:'',name:nm(i)}));delete S.cafes[id];persist('coffeeCafes',id,null);closeSheet(rec);renderAll();toast('已刪除')}},'刪除這間咖啡廳')))];
@@ -508,6 +517,20 @@ function listView(type){
   const grid=h('div',null);
   const fill=()=>{
     const q=S.q.trim().toLowerCase();
+    if(type==='can'){
+      const hd=t=>h('h3',{style:'margin:18px 0 10px;font-size:15px'},t);
+      const hit=c=>!q||[c.name,c.note,...drinksOf(c.id).map(d=>[d.name,d.flavor,d.origin].join(' '))].join(' ').toLowerCase().includes(q);
+      const lastOf=c=>drinksOf(c.id).flatMap(d=>logsOf(d.id)).map(l=>l.date).sort().pop()||'';
+      const went=Object.values(S.cafes).filter(c=>c.visited!==false&&hit(c)).sort((a,b)=>lastOf(b).localeCompare(lastOf(a))||(b.createdAt||0)-(a.createdAt||0));
+      const wish=Object.values(S.cafes).filter(c=>c.visited===false&&hit(c)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+      const loose=Object.values(S.items).filter(i=>i.type==='can'&&!(i.cafeId&&S.cafes[i.cafeId])&&(!q||nm(i).toLowerCase().includes(q)));
+      const parts=[];
+      if(went.length)parts.push(h('div',{class:'cards'},...went.map(cafeCard)));
+      if(loose.length)parts.push(hd('還沒指定咖啡廳的咖啡（'+loose.length+'）'),h('div',{class:'cards eq'},...loose.map(itemCard)));
+      if(wish.length)parts.push(hd('想去（'+wish.length+'）'),h('div',{class:'cards'},...wish.map(cafeCard)));
+      grid.replaceChildren(...(parts.length?parts:[h('div',{class:'empty'},h('span',null,q?'找不到符合的咖啡廳':'還沒有咖啡廳'),h('button',{class:'btn primary',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'))]));
+      return;
+    }
     let arr=Object.values(S.items).filter(i=>i.type===type&&(!q||[nm(i),i.flavor,i.origin,i.maker,i.shop,i.variety].join(' ').toLowerCase().includes(q)))
       .sort((a,b)=>((logsOf(b.id).slice(-1)[0]||{date:''}).date.localeCompare((logsOf(a.id).slice(-1)[0]||{date:''}).date))||(b.createdAt||0)-(a.createdAt||0));
     const cq=c=>!q||[c.name,c.note].join(' ').toLowerCase().includes(q);
@@ -526,8 +549,9 @@ function listView(type){
     grid.replaceChildren(...(arr.length||extra?parts:[h('div',{class:'empty',style:'grid-column:1/-1'},h('span',null,q?'找不到符合的咖啡':'還沒有'+TYPES[type].label+'的資料'),h('button',{class:'btn primary',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡'))].map(e=>h('div',{class:'cards'},e))));
   };
   fill();
-  return h('div',null,h('div',{class:'list-top'},h('h2',null,TYPES[type].label+'（'+Object.values(S.items).filter(i=>i.type===type).length+'）'),
+  return h('div',null,h('div',{class:'list-top'},h('h2',null,TYPES[type].label+'（'+(type==='can'?Object.values(S.cafes).filter(c=>c.visited!==false).length+' 間':Object.values(S.items).filter(i=>i.type===type).length)+'）'),
     h('input',{class:'search',type:'search',id:'q',placeholder:'搜尋名稱、風味、產區…','aria-label':'搜尋',value:S.q,oninput:e=>{S.q=e.target.value;fill()}}),
+    type==='can'?h('button',{class:'btn',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'):null,
     type==='can'?h('button',{class:'btn',type:'button',onclick:()=>openCafeForm(null,{wish:true})},'＋ 想去的店'):null,
     h('button',{class:'btn',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡')),grid);
 }
