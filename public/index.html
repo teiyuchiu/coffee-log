@@ -428,16 +428,16 @@ function setV(el,v){v=has(v)?String(v):'';if(el.tagName==='SELECT'&&v&&![...el.o
 
 /* ---------- bar ---------- */
 const PXI={
- cal:['...#....#...','############','#..........#','############','#..........#','#.##.##.##.#','#..........#','#.##.##.##.#','#..........#','#.##.##....#','#..........#','############'],
- list:['............','##.########.','##.########.','............','............','##.########.','##.########.','............','............','##.########.','##.########.','............'],
- plus:['.....##.....','.....##.....','.....##.....','.....##.....','.....##.....','############','############','.....##.....','.....##.....','.....##.....','.....##.....','.....##.....'],
- chart:['............','............','..........##','..........##','....##....##','.##.##....##','.##.##.##.##','.##.##.##.##','.##.##.##.##','.##.##.##.##','############','............'],
- gear:['....####....','.##.####.##.','.##########.','...##..##...','####....####','####....####','####....####','####....####','...##..##...','.##########.','.##.####.##.','....####....']
+ cal:["...#......#...", "##############", "#............#", "##############", "#............#", "#..##.##.##..#", "#..##.##.##..#", "#............#", "#..##.##.##..#", "#..##.##.##..#", "#............#", "#..##.##.....#", "#..##.##.....#", "##############"],
+ hall:[".############.", "##############", "##..##..##..##", "##..##..##..##", ".#..........#.", ".#.###..###.#.", ".#.###..###.#.", ".#..........#.", ".#...####...#.", ".#...#..#...#.", ".#...#..#...#.", ".#...#..#...#.", ".#...#..#...#.", "##############"],
+ plus:["......##......", "......##......", "......##......", "......##......", "......##......", "......##......", "##############", "##############", "......##......", "......##......", "......##......", "......##......", "......##......", "......##......"],
+ pie:["..............", "........##....", "........####..", "...###..####..", "..####..#####.", ".#####..#####.", "######........", "######........", "#####.........", "###########...", "###########...", ".#########....", "..#######.....", "...#####......"],
+ gear:["......##......", "......##......", "..##.####.##..", "..##########..", "...########...", "..###....###..", "#####....#####", "#####....#####", "..###....###..", "...########...", "..##########..", "..##.####.##..", "......##......", "......##......"]
 };
 function pxi(k){let d='';PXI[k].forEach((r,y)=>{for(let x=0;x<r.length;){if(r[x]==='#'){let e=x;while(e<r.length&&r[e]==='#')e++;d+='M'+x+' '+y+'h'+(e-x)+'v1h-'+(e-x)+'z';x=e}else x++}});
-  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('viewBox','0 0 12 12');sv.setAttribute('class','pxi');sv.setAttribute('aria-hidden','true');sv.setAttribute('shape-rendering','crispEdges');
+  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('viewBox','0 0 14 14');sv.setAttribute('class','pxi');sv.setAttribute('aria-hidden','true');sv.setAttribute('shape-rendering','crispEdges');
   const pa=document.createElementNS('http://www.w3.org/2000/svg','path');pa.setAttribute('d',d);pa.setAttribute('fill','currentColor');sv.append(pa);return sv}
-function statsView(){return h('div',null,h('h2',{style:'margin:4px 0 14px;font-size:20px'},'分析'),h('div',{class:'stat-empty'},pxi('chart'),h('b',null,'分析頁準備中'),h('span',{class:'muted'},'之後會根據你的紀錄，分析你喜歡的咖啡。')))}
+function statsView(){return h('div',null,h('h2',{style:'margin:4px 0 14px;font-size:20px'},'分析'),h('div',{class:'stat-empty'},pxi('pie'),h('b',null,'分析頁準備中'),h('span',{class:'muted'},'之後會根據你的紀錄，分析你喜歡的咖啡。')))}
 function renderBar(){
   if(TYPES[S.tab])S.cat=S.tab;
   document.body.dataset.page=TYPES[S.tab]?'cat':S.tab;
@@ -448,9 +448,9 @@ function renderBar(){
   const nb=(k,ic,label,on,cur,cls)=>h('button',{type:'button',class:cls||null,'aria-current':cur?'page':null,onclick:on},pxi(ic),label);
   document.getElementById('bnav').replaceChildren(
     nb('cal','cal','行事曆',()=>{S.tab='cal';S.q='';renderAll();scrollTo(0,0)},S.tab==='cal'),
-    nb('cat','list','目錄',()=>{S.tab=S.cat||'bean';S.q='';renderAll();scrollTo(0,0)},!!TYPES[S.tab]),
+    nb('cat','hall','目錄',()=>{S.tab=S.cat||'bean';S.q='';renderAll();scrollTo(0,0)},!!TYPES[S.tab]),
     nb('add','plus','新增紀錄',()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null}),false,'add'),
-    nb('stats','chart','分析',()=>{S.tab='stats';S.q='';renderAll();scrollTo(0,0)},S.tab==='stats'),
+    nb('stats','pie','分析',()=>{S.tab='stats';S.q='';renderAll();scrollTo(0,0)},S.tab==='stats'),
     nb('set','gear','設定',openSettings,false));
 }
 
