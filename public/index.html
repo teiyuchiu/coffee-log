@@ -52,7 +52,7 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
 .stat-empty{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:40px 20px;border:2px solid var(--bd);border-radius:6px;background:var(--surface);box-shadow:3px 3px 0 var(--shd)}
 .stat-empty .pxi{width:48px;height:48px;color:var(--bd)}
 @media (max-width:859px){
-.bar-actions{display:none}
+.bar-actions,.bar h1{display:none}body:not([data-page="cat"]) .bar{display:none}
 .tabs{display:none}body[data-page="cat"] .tabs{display:flex}
 .tab[data-k="cal"]{display:none}
 .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:2px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
@@ -60,6 +60,7 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
 .bnav button .pxi{width:22px;height:22px}
 .bnav button[aria-current="page"]{color:var(--ink);background:var(--surface);border-color:var(--bd)}
 .bnav button.add{background:var(--accent);color:var(--on-accent);border-color:var(--bd);box-shadow:2px 2px 0 var(--shd);margin-top:-12px}
+.bnav button.add{--sp-ink:var(--on-accent);--sp-lt:transparent}.bnav button.add .spr svg{display:block;width:36px;height:auto}
 .bnav button.add:active{transform:translate(2px,2px);box-shadow:none}
 main{padding-bottom:120px}
 }
@@ -445,11 +446,11 @@ function renderBar(){
   document.getElementById('actions').replaceChildren(
     h('button',{class:'btn primary',type:'button',onclick:()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null})},'＋ 新增紀錄'),
     h('button',{class:'btn',type:'button','aria-label':'設定',onclick:openSettings},'設定'));
-  const nb=(k,ic,label,on,cur,cls)=>h('button',{type:'button',class:cls||null,'aria-current':cur?'page':null,onclick:on},pxi(ic),label);
+  const nb=(k,ic,label,on,cur,cls)=>h('button',{type:'button',class:cls||null,'aria-current':cur?'page':null,onclick:on},ic==='mug'?spr('mug',1):pxi(ic),label);
   document.getElementById('bnav').replaceChildren(
     nb('cal','cal','行事曆',()=>{S.tab='cal';S.q='';renderAll();scrollTo(0,0)},S.tab==='cal'),
     nb('cat','hall','目錄',()=>{S.tab=S.cat||'bean';S.q='';renderAll();scrollTo(0,0)},!!TYPES[S.tab]),
-    nb('add','plus','新增紀錄',()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null}),false,'add'),
+    nb('add','mug','新增紀錄',()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null}),false,'add'),
     nb('stats','pie','分析',()=>{S.tab='stats';S.q='';renderAll();scrollTo(0,0)},S.tab==='stats'),
     nb('set','gear','設定',openSettings,false));
 }
