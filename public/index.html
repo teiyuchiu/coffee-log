@@ -55,14 +55,15 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
 .bar-actions,.bar h1{display:none}body:not([data-page="cat"]) .bar{display:none}
 .tabs{display:none}body[data-page="cat"] .tabs{display:flex}
 .tab[data-k="cal"]{display:none}
-.bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:2px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
-.bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:2px solid transparent;border-radius:5px;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:4px 0}
+.bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(14px + env(safe-area-inset-bottom))}
+.bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:8px 0}
 .bnav button .pxi{width:22px;height:22px}
-.bnav button[aria-current="page"]{color:var(--ink);background:var(--surface);border-color:var(--bd)}
-.bnav button.add{background:var(--accent);color:var(--on-accent);border-color:var(--bd);box-shadow:2px 2px 0 var(--shd);margin-top:-12px}
-.bnav button.add{--sp-ink:var(--on-accent);--sp-lt:transparent}.bnav button.add .spr svg{display:block;width:36px;height:auto}
-.bnav button.add:active{transform:translate(2px,2px);box-shadow:none}
-main{padding-bottom:120px}
+.bnav button[aria-current="page"]{color:var(--ink);background:var(--surface)}
+.bnav button.add{background:var(--accent);color:var(--on-accent)}
+.bnav button.add{--sp-ink:var(--on-accent);--sp-lt:transparent}.bnav button.add .spr svg{display:block;width:30px;height:auto}
+.bnav button:active{opacity:.7}
+.panel h3{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;margin:0 0 6px;border-bottom:1px dashed var(--line)}
+main{padding-bottom:130px}
 }
 [hidden]{display:none!important}
 .muted{color:var(--muted)}
