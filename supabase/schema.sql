@@ -91,6 +91,10 @@ create table if not exists public.cafes (
   updated_at timestamptz not null default now()
 );
 alter table public.coffees add column if not exists cafe_id text;
+
+-- 照片：欄位只存圖片網址；圖檔放在 Storage 的公開 bucket（檔名隨機）
+alter table public.coffees add column if not exists photo text;
+insert into storage.buckets (id, name, public) values ('coffee-photos', 'coffee-photos', true) on conflict (id) do nothing;
 update public.coffees c
    set refs = sub.r
   from (select coffee_id, string_agg(refs, E'\n') as r from public.brews
