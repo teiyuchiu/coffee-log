@@ -48,6 +48,21 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bar-actions{display:flex;gap:8px;margin-left:auto}
 @media (min-width:860px){.bar-actions{margin-left:auto}}
 main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
+.bnav{display:none}
+.stat-empty{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:40px 20px;border:2px solid var(--bd);border-radius:6px;background:var(--surface);box-shadow:3px 3px 0 var(--shd)}
+.stat-empty .pxi{width:48px;height:48px;color:var(--bd)}
+@media (max-width:859px){
+.bar-actions{display:none}
+.tabs{display:none}body[data-page="cat"] .tabs{display:flex}
+.tab[data-k="cal"]{display:none}
+.bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:2px solid var(--bd);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:2px solid transparent;border-radius:5px;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:4px 0}
+.bnav button .pxi{width:22px;height:22px}
+.bnav button[aria-current="page"]{color:var(--ink);background:var(--surface);border-color:var(--bd)}
+.bnav button.add{background:var(--accent);color:var(--on-accent);border-color:var(--bd);box-shadow:2px 2px 0 var(--shd);margin-top:-12px}
+.bnav button.add:active{transform:translate(2px,2px);box-shadow:none}
+main{padding-bottom:120px}
+}
 [hidden]{display:none!important}
 .muted{color:var(--muted)}
 .mono{font-family:var(--font-mono)}
@@ -58,6 +73,7 @@ main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
   <div class="bar-actions" id="actions"></div>
 </div></header>
 <main id="main"><p class="muted">載入中…</p></main>
+<nav class="bnav" id="bnav" aria-label="主要導覽"></nav>
 
 <style>
 .cal-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px}
@@ -411,11 +427,31 @@ function multiCombo(id,val,k){
 function setV(el,v){v=has(v)?String(v):'';if(el.tagName==='SELECT'&&v&&![...el.options].some(o=>o.value===v))el.insertBefore(h('option',{value:v},v),el.querySelector('option[value="__add__"]'));el.value=v;if(el.tagName==='SELECT')el.dataset.prev=el.value}
 
 /* ---------- bar ---------- */
+const PXI={
+ cal:['...#....#...','############','#..........#','############','#..........#','#.##.##.##.#','#..........#','#.##.##.##.#','#..........#','#.##.##....#','#..........#','############'],
+ list:['............','##.########.','##.########.','............','............','##.########.','##.########.','............','............','##.########.','##.########.','............'],
+ plus:['.....##.....','.....##.....','.....##.....','.....##.....','.....##.....','############','############','.....##.....','.....##.....','.....##.....','.....##.....','.....##.....'],
+ chart:['............','............','..........##','..........##','....##....##','.##.##....##','.##.##.##.##','.##.##.##.##','.##.##.##.##','.##.##.##.##','############','............'],
+ gear:['....####....','.##.####.##.','.##########.','...##..##...','####....####','####....####','####....####','####....####','...##..##...','.##########.','.##.####.##.','....####....']
+};
+function pxi(k){let d='';PXI[k].forEach((r,y)=>{for(let x=0;x<r.length;){if(r[x]==='#'){let e=x;while(e<r.length&&r[e]==='#')e++;d+='M'+x+' '+y+'h'+(e-x)+'v1h-'+(e-x)+'z';x=e}else x++}});
+  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('viewBox','0 0 12 12');sv.setAttribute('class','pxi');sv.setAttribute('aria-hidden','true');sv.setAttribute('shape-rendering','crispEdges');
+  const pa=document.createElementNS('http://www.w3.org/2000/svg','path');pa.setAttribute('d',d);pa.setAttribute('fill','currentColor');sv.append(pa);return sv}
+function statsView(){return h('div',null,h('h2',{style:'margin:4px 0 14px;font-size:20px'},'分析'),h('div',{class:'stat-empty'},pxi('chart'),h('b',null,'分析頁準備中'),h('span',{class:'muted'},'之後會根據你的紀錄，分析你喜歡的咖啡。')))}
 function renderBar(){
-  document.getElementById('tabs').replaceChildren(...TABS.map(([k,l])=>h('button',{class:'tab',type:'button',role:'tab','aria-selected':S.tab===k?'true':'false',onclick:()=>{S.tab=k;S.q='';renderAll()}},l)));
+  if(TYPES[S.tab])S.cat=S.tab;
+  document.body.dataset.page=TYPES[S.tab]?'cat':S.tab;
+  document.getElementById('tabs').replaceChildren(...TABS.map(([k,l])=>h('button',{class:'tab','data-k':k,type:'button',role:'tab','aria-selected':S.tab===k?'true':'false',onclick:()=>{S.tab=k;S.q='';renderAll()}},l)));
   document.getElementById('actions').replaceChildren(
     h('button',{class:'btn primary',type:'button',onclick:()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null})},'＋ 新增紀錄'),
     h('button',{class:'btn',type:'button','aria-label':'設定',onclick:openSettings},'設定'));
+  const nb=(k,ic,label,on,cur,cls)=>h('button',{type:'button',class:cls||null,'aria-current':cur?'page':null,onclick:on},pxi(ic),label);
+  document.getElementById('bnav').replaceChildren(
+    nb('cal','cal','行事曆',()=>{S.tab='cal';S.q='';renderAll();scrollTo(0,0)},S.tab==='cal'),
+    nb('cat','list','目錄',()=>{S.tab=S.cat||'bean';S.q='';renderAll();scrollTo(0,0)},!!TYPES[S.tab]),
+    nb('add','plus','新增紀錄',()=>openLogForm({date:S.tab==='cal'?S.sel:today(),type:TYPES[S.tab]?S.tab:null}),false,'add'),
+    nb('stats','chart','分析',()=>{S.tab='stats';S.q='';renderAll();scrollTo(0,0)},S.tab==='stats'),
+    nb('set','gear','設定',openSettings,false));
 }
 
 /* ---------- calendar ---------- */
@@ -671,7 +707,7 @@ function renderMain(){
   const m=document.getElementById('main');
   if(!S.ready){m.replaceChildren(h('p',{class:'muted'},'載入中…'));return}
   const q=document.getElementById('q'),keep=q&&document.activeElement===q;
-  m.replaceChildren(S.tab==='cal'?calView():listView(S.tab));
+  m.replaceChildren(S.tab==='cal'?calView():S.tab==='stats'?statsView():listView(S.tab));
   if(keep){const n=document.getElementById('q');n&&n.focus()}
 }
 function renderAll(){renderBar();renderMain();refreshSheets()}
