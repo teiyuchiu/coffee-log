@@ -9,6 +9,7 @@ const CAFE = [
 ];
 const COFFEE = [
   ['id', 'id', 'text'], ['name', 'name', 'text'], ['type', 'type', 'text'],
+  ['nameEn', 'name_en', 'text'], ['icon', 'icon', 'text'],
   ['buyForm', 'buy_form', 'text'], ['buyDate', 'buy_date', 'date'], ['roastDate', 'roast_date', 'date'],
   ['restDays', 'rest_days', 'num'], ['price', 'price', 'num'], ['weight', 'weight', 'num'],
   ['process', 'process', 'text'], ['roast', 'roast', 'text'], ['maker', 'maker', 'text'], ['estate', 'estate', 'text'],

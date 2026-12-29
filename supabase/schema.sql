@@ -94,6 +94,8 @@ alter table public.coffees add column if not exists cafe_id text;
 
 -- 照片：欄位只存圖片網址；圖檔放在 Storage 的公開 bucket（檔名隨機）
 alter table public.coffees add column if not exists photo text;
+alter table public.coffees add column if not exists name_en text;
+alter table public.coffees add column if not exists icon text;
 insert into storage.buckets (id, name, public) values ('coffee-photos', 'coffee-photos', true) on conflict (id) do nothing;
 update public.coffees c
    set refs = sub.r
