@@ -119,7 +119,7 @@ main{padding-bottom:130px}
 
 <style>
 .list-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
-.list-top h2{margin:0;font-size:20px;flex:1 0 auto}
+.list-top h2{margin:0;font-size:20px;flex:1 0 auto}@media(max-width:859px){.list-top.can-top .search{flex:1 0 100%;width:100%}.list-top .half{flex:1 1 0;white-space:nowrap}}
 .search{padding:7px 12px;border:2px solid var(--bd);border-radius:5px;background:var(--surface);min-width:0;flex:0 1 220px}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:.45}
 select:has(option:checked[value=""]){color:color-mix(in srgb,var(--muted) 55%,transparent)}
@@ -684,9 +684,8 @@ function listView(type){
       const wish=Object.values(S.cafes).filter(c=>c.visited===false&&hit(c)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
       const loose=Object.values(S.items).filter(i=>i.type==='can'&&!(i.cafeId&&S.cafes[i.cafeId])&&(!q||nm(i).toLowerCase().includes(q)));
       const parts=[];
-      if(went.length)parts.push(h('div',{class:'cards'},...went.map(cafeCard)));
+      if(went.length||wish.length)parts.push(h('div',{class:'cards'},...went.map(cafeCard),...wish.map(cafeCard)));
       if(loose.length)parts.push(hd('還沒指定咖啡廳的咖啡（'+loose.length+'）'),h('div',{class:'cards eq'},...loose.map(itemCard)));
-      if(wish.length)parts.push(hd('想去（'+wish.length+'）'),h('div',{class:'cards'},...wish.map(cafeCard)));
       grid.replaceChildren(...(parts.length?parts:[h('div',{class:'empty'},h('span',null,q?'找不到符合的咖啡廳':'還沒有咖啡廳'),h('button',{class:'btn primary',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'))]));
       return;
     }
@@ -708,11 +707,10 @@ function listView(type){
     grid.replaceChildren(...(arr.length||extra?parts:[h('div',{class:'empty',style:'grid-column:1/-1'},h('span',null,q?'找不到符合的咖啡':'還沒有'+TYPES[type].label+'的資料'),h('button',{class:'btn primary',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡'))].map(e=>h('div',{class:'cards'},e))));
   };
   fill();
-  return h('div',null,h('div',{class:'list-top'},h('h2',null,TYPES[type].label+'（'+(type==='can'?Object.values(S.cafes).filter(c=>c.visited!==false).length+' 間':Object.values(S.items).filter(i=>i.type===type).length)+'）'),
+  return h('div',null,h('div',{class:'list-top'+(type==='can'?' can-top':'')},h('h2',null,TYPES[type].label+'（'+(type==='can'?Object.values(S.cafes).length+' 間':Object.values(S.items).filter(i=>i.type===type).length)+'）'),
     h('input',{class:'search',type:'search',id:'q',placeholder:'搜尋名稱、風味、產區…','aria-label':'搜尋',value:S.q,oninput:e=>{S.q=e.target.value;fill()}}),
-    type==='can'?h('button',{class:'btn',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'):null,
-    type==='can'?h('button',{class:'btn',type:'button',onclick:()=>openCafeForm(null,{wish:true})},'＋ 想去的店'):null,
-    h('button',{class:'btn',type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡')),grid);
+    type==='can'?h('button',{class:'btn half',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'):null,
+    h('button',{class:'btn'+(type==='can'?' half':''),type:'button',onclick:()=>openItemForm(null,{type})},'＋ 新增咖啡')),grid);
 }
 (function(){const m=document.getElementById('main');let x0=0,y0=0,t0=0,ok=false;
   const isMob=()=>matchMedia('(max-width:859px)').matches;
