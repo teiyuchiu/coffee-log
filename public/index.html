@@ -313,8 +313,11 @@ const S={ready:false,mode:'loading',items:{},logs:{},cafes:{},prefs:null,opts:{}
 let DB=null;
 const prefs=()=>{const p=S.prefs||{};return{defaults:{...DEF_PREFS.defaults,...(p.defaults||{})},tools:{dripper:[...(p.tools?.dripper||DEF_PREFS.tools.dripper)],kettle:[...(p.tools?.kettle||DEF_PREFS.tools.kettle)],grinder:[...(p.tools?.grinder||DEF_PREFS.tools.grinder)]}}};
 function saveLocal(){try{localStorage.setItem('coffee-log-v1',JSON.stringify({items:S.items,logs:S.logs,cafes:S.cafes,prefs:S.prefs,opts:S.opts}))}catch(e){}}
+function saveCache(){try{localStorage.setItem('coffee-log-cache-v1',JSON.stringify({items:S.items,logs:S.logs,cafes:S.cafes,prefs:S.prefs,opts:S.opts}))}catch(e){}}
+function loadCache(){try{const r=localStorage.getItem('coffee-log-cache-v1');return r?JSON.parse(r):null}catch(e){return null}}
 function loadLocal(){try{const r=localStorage.getItem('coffee-log-v1');return r?JSON.parse(r):null}catch(e){return null}}
 function persist(col,id,obj){
+  if(S.mode==='loading'){setTimeout(()=>persist(col,id,obj),300);return}
   if(S.mode==='db'&&DB){try{const p=DB.doc(col+'/'+id);const r=obj?p.set(clean(obj)):p.delete();if(r&&r.catch)r.catch(e=>toast('儲存失敗：'+(e&&e.message||e)))}catch(e){toast('儲存失敗：'+(e&&e.message||e))}}
   else saveLocal();
 }
@@ -1097,11 +1100,13 @@ async function makeHttpDb(){
 function startLocal(msg){
   if(S.mode==='local'&&S.ready)return;
   S.mode='local';DB=null;
-  const d=loadLocal()||{items:{},logs:{}};
+  const d=S.cached?{items:S.items,logs:S.logs,cafes:S.cafes,prefs:S.prefs,opts:S.opts}:(loadLocal()||{items:{},logs:{}});
   S.items=d.items||{};S.logs=d.logs||{};S.cafes=d.cafes||{};S.prefs=d.prefs||null;S.opts=d.opts||{};S.ready=true;renderAll();
   if(msg)toast(msg);
 }
 async function init(){
+  const c=loadCache();
+  if(c&&c.items&&c.logs){S.items=c.items;S.logs=c.logs;S.cafes=c.cafes||{};S.prefs=c.prefs||null;S.opts=c.opts||{};S.ready=true;S.cached=true}
   renderAll();
   let db=null;
   try{db=await makeHttpDb()}catch(e){db=null}
@@ -1109,12 +1114,12 @@ async function init(){
   DB=db;S.mode='db';
   const got={i:false,l:false};
   const timer=setTimeout(()=>{if(!(got.i&&got.l))startLocal('雲端資料庫沒有回應，先用這個瀏覽器的暫存資料。')},12000);
-  const upd=()=>{if(S.mode!=='db')return;if(got.i&&got.l&&!S.ready){S.ready=true;clearTimeout(timer)}renderAll()};
-  const bad=()=>{if(!S.ready)startLocal('讀取雲端資料失敗，先用暫存資料。')};
+  const upd=()=>{if(S.mode!=='db')return;if(got.i&&got.l&&!S.live){S.live=true;S.ready=true;clearTimeout(timer)}renderAll();if(S.live)saveCache()};
+  const bad=()=>{if(!S.live)startLocal('讀取雲端資料失敗，先用暫存資料。')};
   db.collection('coffeeItems').onSnapshot(s=>{if(S.mode!=='db')return;S.items={};s.docs.forEach(d=>{S.items[d.id]={...d.data(),id:d.id}});got.i=true;upd()},bad);
   db.collection('coffeeLogs').onSnapshot(s=>{if(S.mode!=='db')return;S.logs={};s.docs.forEach(d=>{S.logs[d.id]={...d.data(),id:d.id}});got.l=true;upd()},bad);
-  db.collection('coffeeCafes').onSnapshot(s=>{if(S.mode!=='db')return;S.cafes={};s.docs.forEach(d=>{S.cafes[d.id]={...d.data(),id:d.id}});if(S.ready)renderAll()},()=>{});
-  db.collection('coffeeSettings').onSnapshot(s=>{if(S.mode!=='db')return;const d=s.docs.find(x=>x.id==='prefs'),o=s.docs.find(x=>x.id==='options');S.prefs=d?d.data():null;S.opts=o&&o.data().fields||{};if(S.ready)renderAll()},()=>{});
+  db.collection('coffeeCafes').onSnapshot(s=>{if(S.mode!=='db')return;S.cafes={};s.docs.forEach(d=>{S.cafes[d.id]={...d.data(),id:d.id}});if(S.ready)renderAll();if(S.live)saveCache()},()=>{});
+  db.collection('coffeeSettings').onSnapshot(s=>{if(S.mode!=='db')return;const d=s.docs.find(x=>x.id==='prefs'),o=s.docs.find(x=>x.id==='options');S.prefs=d?d.data():null;S.opts=o&&o.data().fields||{};if(S.ready)renderAll();if(S.live)saveCache()},()=>{});
 }
 function boot(d){
   if(d&&d.tab)S.tab=d.tab;if(d&&d.month)S.month=d.month;if(d&&d.sel)S.sel=d.sel;if(d&&d.filter)S.filter=d.filter;
