@@ -25,7 +25,7 @@ const BREW = [
   ['coffeeG', 'coffee_g', 'num'], ['waterG', 'water_g', 'num'], ['iceG', 'ice_g', 'num'],
   ['ratio', 'ratio', 'text'], ['grind', 'grind', 'text'], ['temp', 'temp', 'text'],
   ['method', 'method', 'text'], ['sensory', 'sensory', 'text'], ['sensoryFrom', 'sensory_from', 'text'], ['refs', 'refs', 'text'],
-  ['drinkWay', 'drink_way', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['ord', 'ord', 'int'],
+  ['drinkWay', 'drink_way', 'text'], ['buyForm', 'buy_form', 'text'], ['rating', 'rating', 'int'], ['sour', 'sour', 'int'], ['sweet', 'sweet', 'int'], ['bitter', 'bitter', 'int'], ['ord', 'ord', 'int'],
 ];
 const TABLES = {
   coffeeItems: { table: 'coffees', map: COFFEE, key: 'id' },

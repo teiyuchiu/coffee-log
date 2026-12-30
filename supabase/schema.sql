@@ -191,3 +191,6 @@ begin
     on conflict (key) do nothing;
   end if;
 end $$;
+
+-- 2026-12-30: 咖啡廳的購買形式改記在飲用紀錄
+alter table public.brews add column if not exists buy_form text;
