@@ -196,7 +196,8 @@ select option{color:var(--ink)}
 .info dd.na{color:var(--line)}
 .info .w2{grid-column:1/-1}
 .info .ph{grid-column:1/-1;position:relative;min-height:230px;background:var(--surface)}.info .ph img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);object-fit:contain}
-@media(min-width:700px){.info.has-ph{grid-template-columns:repeat(3,minmax(0,1fr))}.info.has-ph .ph{grid-column:1;grid-row:1/span 4;min-height:0}.info.has-ph .w2{grid-column:span 2}}
+@media(min-width:700px){.info.has-ph{grid-template-columns:repeat(3,minmax(0,1fr))}.info.has-ph .ph{grid-column:1;grid-row:1/span 4;min-height:0}.info.has-ph .w2{grid-column:span 2}.info.has-ph.full .w2{grid-column:1/-1}}
+.info .ph-spr{display:flex;align-items:center;justify-content:center;min-height:160px}.info .ph-spr .spr-espresso svg{width:70%;height:auto}@media(max-width:699px){.info .ph-spr{display:none}.info>div:has(>dd.na){display:none}.info:not(:has(>div:not(:has(>dd.na)))){display:none}}
 .sub{background:var(--surface);border:2px solid var(--bd);border-left:6px solid var(--c);border-radius:6px;box-shadow:3px 3px 0 var(--shd);margin:0 3px 3px 0;padding:14px;display:grid;gap:9px}
 .sub-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sub-h .n{font-family:var(--font-mono);font-weight:500;color:var(--c)}
@@ -359,7 +360,7 @@ function openSheet(o){
       if(dx<70||dx<Math.abs(dy)*1.8||Date.now()-t0>700)return;closeSheet(rec)},{passive:true})}
   document.body.append(scrim);document.body.classList.add('noscroll');
   sheets.push(rec);fillSheet(rec);
-  const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form')f.focus();
+  const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form'&&!o.noFocus)f.focus();
   return rec;
 }
 function fillSheet(rec){const r=rec.build(rec);if(r===false){closeSheet(rec);return}rec.sh.replaceChildren(...[].concat(r))}
@@ -818,7 +819,7 @@ function openDetail(id){
     return[head(rec,nm(it),h('button',{class:'btn sm',type:'button',onclick:()=>openItemForm(it)},'編輯咖啡')),
       h('div',{class:'pad'},
         h('div',null,typeChip(it.type)),
-                h('dl',{class:'info'+(it.photo?' has-ph':'')},it.photo?h('div',{class:'ph'},h('img',{src:it.photo,alt:nm(it),onerror:e=>e.target.parentNode.remove()})):null,infoFields.map(f=>dd(f[0],f[1],f[4]||(isCan&&f[0]==='flavor'))),it.finishedDate?h('div',null,h('dt',null,'完豆日'),h('dd',null,it.finishedDate.replace(/-/g,'/'))):null),
+                h('dl',{class:'info'+((it.photo||sprFor(it))?' has-ph':'')+(isCan?'':' full')},it.photo?h('div',{class:'ph'},h('img',{src:it.photo,alt:nm(it),onerror:e=>e.target.parentNode.remove()})):(sprFor(it)?h('div',{class:'ph ph-spr'},spr(sprFor(it),4)):null),infoFields.map(f=>dd(f[0],f[1],f[4]||(isCan&&f[0]==='flavor'))),it.finishedDate?h('div',null,h('dt',null,'完豆日'),h('dd',null,it.finishedDate.replace(/-/g,'/'))):null),
         h('section',null,h('div',{class:'sec-h'},h('h3',null,(isBean?'測試紀錄':'飲用紀錄')+'（'+ls.length+'）'),h('button',{class:'btn primary sm',type:'button',onclick:()=>openLogForm({itemId:id,date:today()})},'＋ 新增'+(isBean?'測試':'紀錄'))),
           isCan?null:bestBox(ls),waysBar,listBox),
         h('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:8px'},h('button',{class:'btn danger sm',type:'button',onclick:async()=>{if(await confirmDlg('刪除「'+nm(it)+'」和它的 '+ls.length+' 筆紀錄？無法復原。')){delItem(id);closeSheet(rec);renderAll();toast('已刪除')}}},'刪除這支咖啡'),isBean?h('button',{class:'btn sm',type:'button',onclick:async()=>{if(it.finishedDate){setFinished(it,false,rec);return}const d=await askText('完豆日',today(),'完豆','date');if(d)setFinished(it,true,rec,d)}},it.finishedDate?'取消完豆':'完豆'):null))];
@@ -829,7 +830,7 @@ function openDetail(id){
 function openItemForm(item,opts){
   opts=opts||{};const isNew=!item,base=item?{...item}:{type:opts.type&&TYPES[opts.type]?opts.type:'bean'};
   const R={};
-  openSheet({title:isNew?'新增咖啡':'編輯咖啡',kind:'form',build:rec=>{
+  openSheet({title:isNew?'新增咖啡':'編輯咖啡',kind:'form',noFocus:!isNew&&matchMedia('(max-width:859px)').matches,build:rec=>{
     const err=h('p',{class:'err',role:'alert'});
     R.name=h('input',{type:'text',id:'f-name',value:base.name||'',placeholder:'例：衣索比亞 古吉 水洗',autocomplete:'off'});
     R.type=selectEl(Object.entries(TYPES).map(([k,v])=>[k,v.label]),base.type,'f-type');
