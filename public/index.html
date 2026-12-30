@@ -372,30 +372,32 @@ const head=(rec,title,...acts)=>h('div',{class:'sh-head'},h('button',{class:'btn
 function linkify(text){return String(text||'').split(/(https:\/\/[^\s]+)/).map(p=>/^https:\/\//.test(p)?h('a',{href:p,target:'_blank',rel:'noopener noreferrer'},p):p)}
 function typeChip(t){return h('span',{class:'tchip',style:'--c:'+tcol(t)},(TYPES[t]||TYPES.other).label)}
 /* dropdowns: pick an option, or add a new one at the bottom (saved to the settings table, row "options") */
-const OPT_LABELS={drinkWay:'飲用方式',serve:'熱／冰',slot:'時段',dripper:'濾杯',kettle:'手沖壺',grinder:'磨豆機'};
+const OPT_LABELS={buyForm:'購買形式（咖啡豆）',buyFormCafe:'購買形式（咖啡廳）',drinkWay:'飲用方式',serve:'熱／冰',slot:'時段',dripper:'濾杯',kettle:'手沖壺',grinder:'磨豆機'};
 const optLabel=k=>OPT_LABELS[k]||(FIELDS.find(f=>f[0]===k)||[])[1]||k;
 function presetsOf(k){
   if(k==='serve')return['熱','冰','常溫'];
   if(k==='drinkWay')return['手沖','冰手沖','義式','冷萃','濾掛','即溶','加牛奶'];
   if(k==='slot')return SLOTS;
+  if(k==='buyFormCafe')return['店內飲用','外帶','外送'];
   if(TOOLK.some(t=>t[0]===k)){const p=prefs();return uniq([p.defaults[k],...p.tools[k]])}
   const f=FIELDS.find(x=>x[0]===k);return(f&&f[3])||[];
 }
 const MULTI_SEP='、',isMulti=k=>k==='variety';
 const splitMulti=v=>String(v==null?'':v).split(MULTI_SEP).map(x=>x.trim()).filter(Boolean);
 const valsOf=(k,x)=>isMulti(k)?splitMulti(x[k]):(has(x[k])?[x[k]]:[]);
-const usedValues=k=>uniq([...Object.values(S.items).flatMap(i=>valsOf(k,i)),...Object.values(S.logs).flatMap(l=>valsOf(k,l))]);
+const vk=k=>k==='buyFormCafe'?'buyForm':k,inScope=(k,i)=>k==='buyFormCafe'?i.type==='can':(k==='buyForm'?i.type!=='can':true);
+const usedValues=k=>uniq([...Object.values(S.items).filter(i=>inScope(k,i)).flatMap(i=>valsOf(vk(k),i)),...Object.values(S.logs).flatMap(l=>valsOf(vk(k),l))]);
 const optionList=k=>uniq([...(S.opts[k]||presetsOf(k)),...usedValues(k)]);
-const usedCount=(k,v)=>Object.values(S.items).filter(i=>valsOf(k,i).includes(v)).length+Object.values(S.logs).filter(l=>valsOf(k,l).includes(v)).length;
+const usedCount=(k,v)=>Object.values(S.items).filter(i=>inScope(k,i)&&valsOf(vk(k),i).includes(v)).length+Object.values(S.logs).filter(l=>valsOf(vk(k),l).includes(v)).length;
 const putOpts=()=>persist('coffeeSettings','options',{fields:S.opts});
 function addOption(k,name){name=String(name||'').trim();if(isMulti(k))name=name.split(MULTI_SEP).join('/');if(!name)return'';if(optionList(k).includes(name))return name;S.opts[k]=[...(S.opts[k]||presetsOf(k)),name];putOpts();return name}
 function renameOption(k,oldV,newV){
   newV=String(newV||'').trim();if(isMulti(k))newV=newV.split(MULTI_SEP).join('/');if(!newV||newV===oldV)return 0;
-  const swap=x=>isMulti(k)?uniq(splitMulti(x[k]).map(v=>v===oldV?newV:v)).join(MULTI_SEP):newV;
+  const K=vk(k),swap=x=>isMulti(k)?uniq(splitMulti(x[K]).map(v=>v===oldV?newV:v)).join(MULTI_SEP):newV;
   S.opts[k]=uniq((S.opts[k]||presetsOf(k)).map(x=>x===oldV?newV:x));putOpts();
   let n=0;
-  Object.values(S.items).forEach(i=>{if(valsOf(k,i).includes(oldV)){putItem({...i,[k]:swap(i)});n++}});
-  Object.values(S.logs).forEach(l=>{if(valsOf(k,l).includes(oldV)){putLog({...l,[k]:swap(l)});n++}});
+  Object.values(S.items).forEach(i=>{if(inScope(k,i)&&valsOf(K,i).includes(oldV)){putItem({...i,[K]:swap(i)});n++}});
+  Object.values(S.logs).forEach(l=>{if(valsOf(K,l).includes(oldV)){putLog({...l,[K]:swap(l)});n++}});
   if(TOOLK.some(t=>t[0]===k)){const p=prefs();const np={defaults:{...p.defaults},tools:{...p.tools,[k]:uniq(p.tools[k].map(x=>x===oldV?newV:x))}};if(np.defaults[k]===oldV)np.defaults[k]=newV;putPrefs({...(S.prefs||{}),...np})}
   return n;
 }
@@ -794,8 +796,8 @@ function openDetail(id){
   openSheet({title:nm(S.items[id]||{}),kind:'detail',build:rec=>{
     const it=S.items[id];if(!it)return false;
     const ls=logsOf(id),isBean=it.type==='bean',isCan=it.type==='can';
-    const CAN_HIDE=['buyForm','buyDate','roastDate','restDays','weight','maker','refs'];
-    const infoFields=isCan?FIELDS.filter(f=>!(CAN_HIDE.includes(f[0])&&!has(it[f[0]]))):FIELDS;
+    const CAN_OFF=['roastDate','restDays','weight','shop','refs'],CAN_HIDE=['buyForm','buyDate','maker'];
+    const infoFields=isCan?FIELDS.filter(f=>!CAN_OFF.includes(f[0])&&!(CAN_HIDE.includes(f[0])&&!has(it[f[0]]))):FIELDS;
     const dd=(k,label,wide)=>{
       let v=it[k],txt=has(v)?String(v):'',na=!txt;
       if(k==='restDays'&&!txt&&it.roastDate){txt='約 '+dayDiff(it.roastDate,today())+' 天（依烘焙日自動計算）';na=false}
@@ -833,15 +835,21 @@ function openItemForm(item,opts){
     R.name=h('input',{type:'text',id:'f-name',value:base.name||'',placeholder:'例：衣索比亞 古吉 水洗',autocomplete:'off'});
     R.type=selectEl(Object.entries(TYPES).map(([k,v])=>[k,v.label]),base.type,'f-type');
     R.nameEn=h('input',{type:'text',id:'f-nameEn',value:base.nameEn||'',placeholder:'例：OSMANTHUS',autocomplete:'off'});
+    const FL={};
     const fields=FIELDS.map(([k,l,kind,preset,wide])=>{
       let inp;
       if(kind==='multi')inp=multiCombo('f-'+k,base[k],k);
-      else if(kind==='combo')inp=combo('f-'+k,base[k],k);
+      else if(kind==='combo')inp=combo('f-'+k,k==='buyForm'&&base.type==='can'?'':base[k],k);
       else if(kind==='textarea')inp=h('textarea',{id:'f-'+k,value:base[k]||''});
       else inp=h('input',{type:kind,id:'f-'+k,value:has(base[k])?base[k]:'',inputmode:kind==='number'?'decimal':null,step:kind==='number'?'any':null,autocomplete:'off'});
       R[k]=Array.isArray(inp)?inp[0]:inp;
-      return h(kind==='multi'?'div':'label',{class:'f'+(wide||kind==='multi'?' wide':'')},h('span',{class:'fl'},l),inp,k==='restDays'?h('span',{class:'fh'},'留空會依烘焙日自動計算'):null);
+      return FL[k]=h(kind==='multi'?'div':'label',{class:'f'+(wide||kind==='multi'?' wide':'')},h('span',{class:'fl'},l),inp,k==='restDays'?h('span',{class:'fh'},'留空會依烘焙日自動計算'):null);
     });
+    R.buyFormCafe=combo('f-buyFormCafe',base.type==='can'?base.buyForm:'','buyFormCafe')[0];
+    FL.buyFormCafe=h('label',{class:'f'},h('span',{class:'fl'},'購買形式'),R.buyFormCafe);
+    fields.splice(fields.indexOf(FL.buyForm)+1,0,FL.buyFormCafe);
+    const CAN_OFFK=['roastDate','restDays','weight','shop','refs'];
+    const syncFields=()=>{const c=R.type.value==='can';CAN_OFFK.forEach(k=>{FL[k].hidden=c});FL.buyForm.hidden=c;FL.buyFormCafe.hidden=!c};
     const cafeOpts=()=>[['','— 沒有指定咖啡廳'],...Object.values(S.cafes).sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant')).map(c=>[c.id,c.name+(c.visited===false?'（想去）':'')]),['__new','＋ 新增咖啡廳…']];
     R.cafe=selectEl(cafeOpts(),(base.cafeId&&S.cafes[base.cafeId])?base.cafeId:(opts.cafeId&&S.cafes[opts.cafeId]?opts.cafeId:''),'f-cafe');
     const cafeLabel=h('label',{class:'f wide'},h('span',{class:'fl'},'咖啡廳'),R.cafe,h('span',{class:'fh'},'選了之後，標題會顯示成「店名＋這裡的名稱」，不用重複寫店名；地圖、去過／想去等店家資料會共用'));
@@ -851,7 +859,7 @@ function openItemForm(item,opts){
       R.cafe.value=lastCafe;
       openCafeForm(null,{after:c=>{R.cafe.replaceChildren(...cafeOpts().map(([v,l])=>h('option',{value:v},l)));R.cafe.value=c.id;lastCafe=c.id}});
     });
-    const syncCan=()=>{cafeLabel.hidden=R.type.value!=='can'};
+    const syncCan=()=>{cafeLabel.hidden=R.type.value!=='can';syncFields()};
     R.finishedDate=h('input',{type:'date',id:'f-finishedDate',value:base.finishedDate||''});
     const finLabel=h('label',{class:'f'},h('span',{class:'fl'},'完豆日'),R.finishedDate,h('span',{class:'fh'},'留空＝還沒喝完'));
     const syncFin=()=>{finLabel.hidden=R.type.value!=='bean'};syncFin();R.type.addEventListener('change',syncFin);
@@ -881,6 +889,7 @@ function openItemForm(item,opts){
       const name=R.name.value.trim();if(!name){err.textContent='請輸入咖啡名稱。';R.name.focus();return}
       const o={...base,name,type:R.type.value};
       FIELDS.forEach(([k,,kind])=>{const v=R[k].value.trim();o[k]=kind==='number'?(v===''||isNaN(+v)?'':+v):v});
+      if(R.type.value==='can'){o.buyForm=R.buyFormCafe.value.trim();CAN_OFFK.forEach(k=>{o[k]=''})}
       o.finishedDate=R.type.value==='bean'?(R.finishedDate.value||''):'';
       o.cafeId=R.type.value==='can'?R.cafe.value:'';
       o.photo=photoUrl;
@@ -1033,7 +1042,7 @@ function openSettings(){
   openSheet({title:'設定',kind:'form',build:rec=>{
     const p=prefs(),R={};
     const tl=TOOLK.map(([k,l])=>{const c=combo('s-'+k,p.defaults[k],k);R[k]=c[0];return h('label',{class:'f'},h('span',{class:'fl'},'預設'+l),c)});
-    const MANAGE=['buyForm','process','roast','variety','origin','drinkWay','serve','slot','dripper','kettle','grinder'];
+    const MANAGE=['buyForm','buyFormCafe','process','roast','variety','origin','drinkWay','serve','slot','dripper','kettle','grinder'];
     const manage=h('section',{class:'form'},h('h3',{style:'margin:0'},'下拉選單選項'),h('p',{class:'muted',style:'margin:0'},'在表單的下拉選單最下面按「＋ 新增選項…」就能新增。這裡可以按 ✎ 修改選項名稱（用到這個選項的紀錄會一起改成新名稱），也可以刪掉用不到的選項；還有紀錄在用的選項（右邊的數字）不能刪。'),
       MANAGE.map(k=>h('div',null,h('div',{class:'lbl'},optLabel(k)),h('div',{class:'params'},optionList(k).map(o=>{const n=usedCount(k,o);return h('span',{class:'p'},o,h('button',{class:'btn ghost sm',type:'button','aria-label':'修改選項 '+o,style:'padding:0 6px;min-height:20px',onclick:async()=>{const v=await askText('修改「'+optLabel(k)+'」選項',o,'儲存');if(v&&v!==o){renameOption(k,o,v);fillSheet(rec);toast(n?'已修改，並同步更新 '+n+' 筆紀錄':'已修改')}}},'✎'),n?h('i',{style:'margin:0 0 0 6px'},'×'+n):h('button',{class:'btn ghost sm',type:'button','aria-label':'刪除選項 '+o,style:'padding:0 6px;min-height:20px',onclick:()=>{delOption(k,o);fillSheet(rec)}},'✕'))})))));
     const ta=h('textarea',{class:'backup',id:'s-backup',placeholder:'按「產生備份」後，這裡會出現全部資料的 JSON。要匯入時貼上 JSON 再按「匯入」。'});
