@@ -353,6 +353,10 @@ function openSheet(o){
   scrim.append(sh);
   const rec={scrim,sh,kind:o.kind,build:o.build,title:o.title};
   scrim.addEventListener('mousedown',e=>{if(e.target===scrim)closeSheet(rec)});
+  if(o.kind!=='form'){let x0=0,y0=0,t0=0,ok=false;
+    sh.addEventListener('touchstart',e=>{ok=false;if(!matchMedia('(max-width:859px)').matches||e.touches.length!==1||sheets[sheets.length-1]!==rec||e.target.closest('input,textarea,select'))return;const t=e.touches[0];x0=t.clientX;y0=t.clientY;t0=Date.now();ok=true},{passive:true});
+    sh.addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+      if(dx<70||dx<Math.abs(dy)*1.8||Date.now()-t0>700)return;closeSheet(rec)},{passive:true})}
   document.body.append(scrim);document.body.classList.add('noscroll');
   sheets.push(rec);fillSheet(rec);
   const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form')f.focus();
