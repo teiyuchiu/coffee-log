@@ -991,9 +991,28 @@ function openItemForm(item,opts){
     const iconLabel=h('div',{class:'f wide'},h('span',{class:'fl'},'沒有照片時顯示的圖'),h('div',{class:'ico-row'},...icoBtns),h('span',{class:'fh'},'有上傳照片就顯示照片'));
     const syncIcon=()=>{iconLabel.hidden=R.type.value!=='can'};syncIcon();R.type.addEventListener('change',syncIcon);
     fields.push(iconLabel);
+    // 咖啡廳新增咖啡時，同時記錄這次飲用
+    const L={};
+    L.chk=h('input',{type:'checkbox',id:'f-firstlog'});L.chk.checked=true;
+    L.date=h('input',{type:'date',id:'f-ldate',value:opts.date||today()});
+    const lslot=combo('f-lslot','','slot'),lserve=combo('f-lserve','','serve'),lbuy=combo('f-lbuy','','buyFormCafe');
+    L.slot=lslot[0];L.serve=lserve[0];L.buyForm=lbuy[0];
+    L.rating=ratingInput('f-lrating','');L.sour=tasteInput('f-lsour','酸','');L.sweet=tasteInput('f-lsweet','甜','');L.bitter=tasteInput('f-lbitter','苦','');
+    L.sensory=h('textarea',{id:'f-lsensory',placeholder:'香氣、酸甜苦、口感、想記下來的感想…'});
+    const logBody=h('div',{class:'fgrid'},
+      h('label',{class:'f'},h('span',{class:'fl'},'日期'),L.date),h('label',{class:'f'},h('span',{class:'fl'},'時段'),lslot),
+      h('label',{class:'f'},h('span',{class:'fl'},'熱／冰'),lserve),h('label',{class:'f'},h('span',{class:'fl'},'購買形式'),lbuy),
+      h('div',{class:'f wide'},h('span',{class:'fl'},'整體評價'),L.rating),
+      h('div',{class:'f wide'},h('span',{class:'fl'},'酸／甜／苦（0～5，沒有可不填）'),L.sour,L.sweet,L.bitter),
+      h('label',{class:'f wide'},h('span',{class:'fl'},'感想'),L.sensory));
+    const logWrap=h('section',{class:'first-log'},h('h3',{style:'margin:14px 0 8px;font-size:15px'},'這次喝的紀錄'),h('label',{class:'chk'},L.chk,'這杯已經喝了，同時記錄這次飲用'),logBody);
+    const syncLog=()=>{const on=isNew&&R.type.value==='can';logWrap.hidden=!on;logBody.hidden=!L.chk.checked};
+    syncLog();R.type.addEventListener('change',syncLog);L.chk.addEventListener('change',syncLog);
     const save=()=>{
       if(busy){err.textContent='照片還在處理，請稍等。';return}
       const name=R.name.value.trim();if(!name){err.textContent='請輸入咖啡名稱。';R.name.focus();return}
+      const wantLog=isNew&&R.type.value==='can'&&L.chk.checked;
+      if(wantLog&&!L.date.value){err.textContent='請選擇日期。';L.date.focus();return}
       const o={...base,name,type:R.type.value};
       FIELDS.forEach(([k,,kind])=>{const v=R[k].value.trim();o[k]=kind==='number'?(v===''||isNaN(+v)?'':+v):v});
       if(R.type.value==='can'){CAN_OFFK.forEach(k=>{o[k]=''});o.buyForm=base.buyForm||'';o.buyDate=base.buyDate||''}
@@ -1003,13 +1022,19 @@ function openItemForm(item,opts){
       o.nameEn=R.nameEn.value.trim();
       o.icon=R.type.value==='can'?iconVal:'';
       if(isNew){o.id=uid();o.createdAt=Date.now()}
-      saved=true;putItem(o);[base.photo,...uploaded].filter((u,i,a)=>u&&u!==photoUrl&&a.indexOf(u)===i).forEach(delPhoto);closeSheet(rec);renderAll();toast('已儲存');
+      saved=true;putItem(o);
+      if(wantLog){
+        const lg={id:uid(),itemId:o.id,date:L.date.value,slot:L.slot.value,serve:L.serve.value.trim(),useBrew:false,sensory:L.sensory.value.trim(),sensoryFrom:'',rating:L.rating.value?+L.rating.value:'',sour:L.sour.value?+L.sour.value:'',sweet:L.sweet.value?+L.sweet.value:'',bitter:L.bitter.value?+L.bitter.value:'',buyForm:L.buyForm.value.trim(),drinkWay:'',ord:Date.now()};
+        putLog(lg);S.sel=lg.date;S.month=lg.date.slice(0,7);
+        const cf=o.cafeId&&S.cafes[o.cafeId];if(cf&&cf.visited===false)putCafe({...cf,visited:true});
+      }
+      [base.photo,...uploaded].filter((u,i,a)=>u&&u!==photoUrl&&a.indexOf(u)===i).forEach(delPhoto);closeSheet(rec);renderAll();toast('已儲存');
       if(opts.after)opts.after(o);
     };
     return[head(rec,isNew?'新增咖啡':'編輯咖啡'),
       h('form',{class:'pad form',onsubmit:e=>{e.preventDefault();save()}},
         h('div',{class:'fgrid'},h('label',{class:'f wide'},h('span',{class:'fl'},'名稱'),R.name),h('label',{class:'f wide'},h('span',{class:'fl'},'英文名稱（選填）'),R.nameEn,h('span',{class:'fh'},'顯示在咖啡廳店裡的標籤上，例：桂香 OSMANTHUS')),h('label',{class:'f'},h('span',{class:'fl'},'類型'),R.type)),
-        h('div',{class:'fgrid'},cafeLabel,fields),err,
+        h('div',{class:'fgrid'},cafeLabel,fields),logWrap,err,
         h('div',{class:'actions'},h('button',{class:'btn primary',type:'submit'},'儲存'),h('button',{class:'btn',type:'button',onclick:()=>closeSheet(rec)},'取消')))];
   }});
 }
