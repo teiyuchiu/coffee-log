@@ -380,7 +380,7 @@ function openSheet(o){
       if(dx<70||dx<Math.abs(dy)*1.8||Date.now()-t0>700)return;closeSheet(rec)},{passive:true})}
   document.body.append(scrim);document.body.classList.add('noscroll');
   sheets.push(rec);fillSheet(rec);
-  const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form'&&!o.noFocus)f.focus();
+  const f=sh.querySelector('input:not([type=checkbox]),select,textarea');if(f&&o.kind==='form'&&!o.noFocus&&!matchMedia('(max-width:859px)').matches)f.focus();
   return rec;
 }
 function fillSheet(rec){const r=rec.build(rec);if(r===false){closeSheet(rec);return}rec.sh.replaceChildren(...[].concat(r))}
