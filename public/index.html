@@ -49,6 +49,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (min-width:860px){.bar-actions{margin-left:auto}}
 main{max-width:1180px;margin:0 auto;padding:16px 16px 80px}
 .bnav{display:none}
+.an-head{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px}.an-head h2{margin:0;font-size:20px}
+.an-card{border:2px solid var(--bd);border-radius:8px;background:var(--surface);box-shadow:3px 3px 0 var(--shd);padding:14px;margin:0 3px 14px 0}.an-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.an-h b{font-size:15px}.an-h .muted{font-size:12px}
+.an-tiles{display:flex;gap:8px;margin-bottom:12px}.an-tile{flex:1;border:2px solid var(--bd);border-radius:6px;padding:8px 6px;text-align:center;background:var(--bg)}.an-tile b{display:block;font-size:22px;font-weight:800}.an-tile span{font-size:11.5px;color:var(--muted)}
+.an-best{display:flex;flex-direction:column;gap:2px;border:1.5px dashed var(--bd);border-radius:6px;padding:9px 11px;font-size:13px;line-height:1.55;cursor:pointer}.an-best .muted{font-size:11.5px}
+.an-radar{display:flex;justify-content:center}.an-leg{display:flex;justify-content:center;gap:14px;font-size:12px;margin-top:4px;flex-wrap:wrap}
+.an-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px}.an-bar .bl{width:64px;flex:none}.an-bar .bt{flex:1;height:14px;border:1.5px solid var(--bd);border-radius:3px;background:var(--bg)}.an-bar .bt div{height:100%;background:var(--bd)}.an-bar b{width:30px;text-align:right}.an-bar .bn{width:34px;font-size:11px}
+.an-tip{font-size:13px;line-height:1.6;padding-bottom:10px;margin-bottom:10px;border-bottom:1.5px dashed var(--bd)}.an-tip:last-child{border:0;margin:0;padding:0}.an-cafe{font-size:13px;line-height:1.8}
 .stat-empty{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:40px 20px;border:2px solid var(--bd);border-radius:6px;background:var(--surface);box-shadow:3px 3px 0 var(--shd)}
 .stat-empty .pxi{width:48px;height:48px;color:var(--bd)}
 @media (max-width:859px){
@@ -450,7 +457,59 @@ const PXI={
 function pxi(k){let d='';PXI[k].forEach((r,y)=>{for(let x=0;x<r.length;){if(r[x]==='#'){let e=x;while(e<r.length&&r[e]==='#')e++;d+='M'+x+' '+y+'h'+(e-x)+'v1h-'+(e-x)+'z';x=e}else x++}});
   const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('viewBox','0 0 14 14');sv.setAttribute('class','pxi');sv.setAttribute('aria-hidden','true');sv.setAttribute('shape-rendering','crispEdges');
   const pa=document.createElementNS('http://www.w3.org/2000/svg','path');pa.setAttribute('d',d);pa.setAttribute('fill','currentColor');sv.append(pa);return sv}
-function statsView(){return h('div',null,h('h2',{style:'margin:4px 0 14px;font-size:20px'},'分析'),h('div',{class:'stat-empty'},pxi('pie'),h('b',null,'分析頁準備中'),h('span',{class:'muted'},'之後會根據你的紀錄，分析你喜歡的咖啡。')))}
+function statsView(){
+  const mode=S.ana||'month',ym=today().slice(0,7),pd=new Date(+ym.slice(0,4),+ym.slice(5)-2,1),pym=pd.getFullYear()+'-'+String(pd.getMonth()+1).padStart(2,'0');
+  const all=Object.values(S.logs).filter(l=>S.items[l.itemId]&&l.date);
+  const L=mode==='all'?all:all.filter(l=>l.date.slice(0,7)===ym);
+  const rated=a=>a.filter(l=>hasN(l.rating)&&+l.rating>0);
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,f1=v=>(Math.round(v*10)/10).toFixed(1);
+  const head=h('div',{class:'an-head'},h('h2',null,'分析'),h('div',{class:'seg',role:'group'},...[['month','本月'],['all','全部']].map(([k,l])=>h('button',{type:'button',class:'seg-b'+(mode===k?' on':''),onclick:()=>{S.ana=k;renderAll()}},l))));
+  if(!all.length)return h('div',null,head,h('div',{class:'stat-empty'},pxi('pie'),h('b',null,'還沒有紀錄'),h('span',{class:'muted'},'新增幾筆紀錄後，這裡會分析你喜歡的咖啡。')));
+  const card=(t,sub,...kids)=>h('section',{class:'an-card'},h('div',{class:'an-h'},h('b',null,t),sub?h('span',{class:'muted'},sub):null),...kids);
+  const out=[head];
+  // 1 review
+  const first={};all.forEach(l=>{if(!first[l.itemId]||l.date<first[l.itemId])first[l.itemId]=l.date});
+  const fresh=Object.entries(first).filter(([id,d])=>mode==='all'||d.slice(0,7)===ym).length;
+  const rt=rated(L),prevN=all.filter(l=>l.date.slice(0,7)===pym).length;
+  const best=rt.slice().sort((a,b)=>(+b.rating)-(+a.rating)||b.date.localeCompare(a.date))[0];
+  const tile=(n,l)=>h('div',{class:'an-tile'},h('b',null,String(n)),h('span',null,l));
+  const bi=best&&S.items[best.itemId];
+  out.push(card(mode==='all'?'全部回顧':(+ym.slice(5))+' 月回顧',mode==='month'&&prevN?(L.length>=prevN?'比上個月多 '+(L.length-prevN)+' 杯':'比上個月少 '+(prevN-L.length)+' 杯'):'',
+    h('div',{class:'an-tiles'},tile(L.length,'喝了幾杯'),tile(fresh,'新喝的豆'),tile(rt.length?f1(avg(rt.map(l=>+l.rating))):'—','平均評分')),
+    best?h('div',{class:'an-best',role:'button',tabindex:'0',onclick:()=>openDetail(bi.id)},h('span',{class:'muted'},(mode==='all'?'最高分':'本月最高分')+' ★'+best.rating),h('b',null,nm(bi)),h('span',null,md(best.date)+[bi.process,bi.roast].filter(Boolean).map(x=>' · '+x).join('')),bi.flavor?h('span',{class:'muted'},bi.flavor):null):h('div',{class:'muted',style:'font-size:13px'},'這段期間還沒有評分。')));
+  // 2 radar
+  const tv=l=>['sour','sweet','bitter'].map(k=>hasN(l[k])&&+l[k]>0?+l[k]:null);
+  const tl=L.filter(l=>tv(l).some(v=>v!=null)),hi=tl.filter(l=>+l.rating>=4);
+  const ax=a=>[0,1,2].map(i=>avg(a.map(l=>tv(l)[i]).filter(v=>v!=null)));
+  if(tl.length>=3){
+    const cx=100,cy=92,R=66,ang=[-90,30,150],pt=(a,r)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)],pl=v=>v.map((x,i)=>pt(ang[i],R*x/5).map(n=>n.toFixed(1)).join(',')).join(' ');
+    const A=ax(tl),B=hi.length>=3?ax(hi):null;
+    const svg='<svg viewBox="0 0 200 190" width="200" height="190" role="img" aria-label="酸甜苦雷達圖">'+[1,2,3,4,5].map(k=>'<polygon points="'+pl([k,k,k])+'" fill="none" stroke="var(--muted)" stroke-opacity=".35"/>').join('')+ang.map(a=>'<line x1="'+cx+'" y1="'+cy+'" x2="'+pt(a,R)[0].toFixed(1)+'" y2="'+pt(a,R)[1].toFixed(1)+'" stroke="var(--muted)" stroke-opacity=".35"/>').join('')+'<polygon points="'+pl(A)+'" fill="var(--muted)" fill-opacity=".22" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/>'+(B?'<polygon points="'+pl(B)+'" fill="var(--bd)" fill-opacity=".3" stroke="var(--bd)" stroke-width="2.5"/>':'')+['酸','甜','苦'].map((t,i)=>'<text x="'+pt(ang[i],R+16)[0].toFixed(1)+'" y="'+(pt(ang[i],R+16)[1]+4).toFixed(1)+'" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">'+t+'</text>').join('')+'</svg>';
+    const rd=h('div',{class:'an-radar'});rd.innerHTML=svg;
+    let say='';if(B){const nm3=['酸','甜','苦'],d=B.map((v,i)=>v-A[i]),m=d.reduce((a,v,i)=>Math.abs(v)>Math.abs(d[a])?i:a,0);if(Math.abs(d[m])>=0.3)say='高分的杯比平常喝的'+(d[m]>0?'更':'較不')+nm3[m]+'。'}
+    out.push(card('你的口味輪廓','酸 · 甜 · 苦 平均',rd,h('div',{class:'an-leg'},B?h('span',null,h('b',{style:'color:var(--bd)'},'━'),' 高分的杯（4★以上）'):null,h('span',{class:'muted'},h('b',null,'╌'),' 全部（'+tl.length+' 杯）')),say?h('div',{class:'muted',style:'font-size:12.5px;margin-top:6px'},say):(B?null:h('div',{class:'muted',style:'font-size:12.5px;margin-top:6px'},'4 星以上的杯累積到 3 杯，就會畫出高分的輪廓。'))));
+  }
+  // 3 bars
+  const grp=key=>{const m={};rt.forEach(l=>{const v=((S.items[l.itemId]||{})[key]||'').trim();if(v)(m[v]=m[v]||[]).push(+l.rating)});return Object.entries(m).filter(([,a])=>a.length>=3).map(([k,a])=>[k,avg(a),a.length]).sort((a,b)=>b[1]-a[1]).slice(0,5)};
+  const bars=(t,g)=>g.length?[h('div',{class:'muted',style:'font-size:12px;margin:8px 0'},t),...g.map(([k,v,n])=>h('div',{class:'an-bar'},h('span',{class:'bl'},k),h('div',{class:'bt'},h('div',{style:'width:'+Math.round(v/5*100)+'%'})),h('b',null,f1(v)),h('span',{class:'muted bn'},n+'杯')))]:[];
+  const b1=bars('處理法',grp('process')),b2=bars('烘焙度',grp('roast'));
+  if(b1.length||b2.length)out.push(card('哪種豆你給分比較高','平均評分',...b1,...b2,h('div',{class:'muted',style:'font-size:11.5px;margin-top:6px'},'不到 3 杯的類別不會顯示')));
+  // 4 tips
+  const tips=[];const ra=rated(all);
+  {const m={};ra.forEach(l=>{const g=(l.useBrew!==false&&l.grind||'').trim();if(g)(m[g]=m[g]||[]).push(+l.rating)});const g=Object.entries(m).filter(([,a])=>a.length>=3).map(([k,a])=>[k,avg(a),a.length]).sort((a,b)=>b[1]-a[1]);
+    if(g.length>=2&&g[0][1]-g[g.length-1][1]>=0.4){const a=g[0],z=g[g.length-1];tips.push([['研磨 ',h('b',null,a[0]),' 的杯平均 ',h('b',null,f1(a[1])),' 分，',h('b',null,z[0]),' 的平均 ',h('b',null,f1(z[1])),' 分。'],'依 '+(a[2]+z[2])+' 杯計算'])}}
+  {const a=[],b=[];ra.forEach(l=>{const it=S.items[l.itemId];if(!it||!it.roastDate)return;const d=(Date.parse(l.date)-Date.parse(it.roastDate))/864e5;if(isNaN(d)||d<0)return;(d>30?b:a).push(+l.rating)});
+    if(a.length>=3&&b.length>=3&&Math.abs(avg(a)-avg(b))>=0.3){const d=avg(b)-avg(a);tips.push([['養豆超過 30 天後，評分平均'+(d<0?'下降 ':'上升 '),h('b',null,f1(Math.abs(d))),'。'],'依 '+(a.length+b.length)+' 杯計算'])}}
+  out.push(card('從你的紀錄看到的','規則式建議',...(tips.length?tips.map(([t,n])=>h('div',{class:'an-tip'},h('div',null,...t),h('div',{class:'muted',style:'font-size:11.5px'},n))):[h('div',{class:'muted',style:'font-size:13px'},'紀錄再多一些，這裡會出現你的規律（例如哪個研磨、養豆幾天評分最高）。')])));
+  // 5 cafes
+  const cl=all.filter(l=>S.items[l.itemId].type==='can'),cafes=Object.values(S.cafes).filter(c=>c.visited!==false);
+  if(cafes.length||cl.length){
+    const cnt={};cl.forEach(l=>{const c=S.items[l.itemId].cafeId;if(c)cnt[c]=(cnt[c]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+    const bf={};cl.forEach(l=>{if(l.buyForm)bf[l.buyForm]=(bf[l.buyForm]||0)+1});
+    out.push(card('咖啡廳','去過 '+cafes.length+' 間',h('div',{class:'an-cafe'},top&&S.cafes[top[0]]?h('div',null,'最常去　',h('b',null,S.cafes[top[0]].name),'　'+top[1]+' 次'):null,Object.keys(bf).length?h('div',null,...Object.entries(bf).sort((a,b)=>b[1]-a[1]).flatMap(([k,n])=>[k+' ',h('b',null,String(n)),' 杯　'])):null)));
+  }
+  return h('div',{class:'an'},...out);
+}
 function renderBar(){
   if(TYPES[S.tab])S.cat=S.tab;
   document.body.dataset.page=TYPES[S.tab]?'cat':S.tab;
