@@ -5,7 +5,7 @@ const crypto = require('crypto');
 
 // [jsonKey, column, kind]
 const CAFE = [
-  ['id', 'id', 'text'], ['name', 'name', 'text'], ['visited', 'visited', 'bool'], ['mapUrl', 'map_url', 'text'], ['mapImg', 'map_img', 'text'], ['mapInfo', 'map_info', 'text'], ['note', 'note', 'text'], ['createdAt', 'created_ms', 'int'],
+  ['id', 'id', 'text'], ['name', 'name', 'text'], ['visited', 'visited', 'bool'], ['mapUrl', 'map_url', 'text'], ['mapImg', 'map_img', 'text'], ['mapInfo', 'map_info', 'text'], ['note', 'note', 'text'], ['createdAt', 'created_ms', 'int'], ['city', 'city', 'text'],
 ];
 const COFFEE = [
   ['id', 'id', 'text'], ['name', 'name', 'text'], ['type', 'type', 'text'],

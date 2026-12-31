@@ -194,3 +194,5 @@ end $$;
 
 -- 2026-12-30: 咖啡廳的購買形式改記在飲用紀錄
 alter table public.brews add column if not exists buy_form text;
+
+alter table public.cafes add column if not exists city text;
