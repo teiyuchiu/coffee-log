@@ -993,7 +993,6 @@ function openItemForm(item,opts){
     fields.push(iconLabel);
     // 咖啡廳新增咖啡時，同時記錄這次飲用
     const L={};
-    L.chk=h('input',{type:'checkbox',id:'f-firstlog'});L.chk.checked=true;
     L.date=h('input',{type:'date',id:'f-ldate',value:opts.date||today()});
     const lslot=combo('f-lslot','','slot'),lserve=combo('f-lserve','','serve'),lbuy=combo('f-lbuy','','buyFormCafe');
     L.slot=lslot[0];L.serve=lserve[0];L.buyForm=lbuy[0];
@@ -1005,13 +1004,13 @@ function openItemForm(item,opts){
       h('div',{class:'f wide'},h('span',{class:'fl'},'整體評價'),L.rating),
       h('div',{class:'f wide'},h('span',{class:'fl'},'酸／甜／苦（0～5，沒有可不填）'),L.sour,L.sweet,L.bitter),
       h('label',{class:'f wide'},h('span',{class:'fl'},'感想'),L.sensory));
-    const logWrap=h('section',{class:'first-log'},h('h3',{style:'margin:14px 0 8px;font-size:15px'},'這次喝的紀錄'),h('label',{class:'chk'},L.chk,'這杯已經喝了，同時記錄這次飲用'),logBody);
-    const syncLog=()=>{const on=isNew&&R.type.value==='can';logWrap.hidden=!on;logBody.hidden=!L.chk.checked};
-    syncLog();R.type.addEventListener('change',syncLog);L.chk.addEventListener('change',syncLog);
+    const logWrap=h('section',{class:'first-log'},h('h3',{style:'margin:14px 0 8px;font-size:15px'},'這次喝的紀錄'),logBody);
+    const syncLog=()=>{logWrap.hidden=!(isNew&&R.type.value==='can')};
+    syncLog();R.type.addEventListener('change',syncLog);
     const save=()=>{
       if(busy){err.textContent='照片還在處理，請稍等。';return}
       const name=R.name.value.trim();if(!name){err.textContent='請輸入咖啡名稱。';R.name.focus();return}
-      const wantLog=isNew&&R.type.value==='can'&&L.chk.checked;
+      const wantLog=isNew&&R.type.value==='can';
       if(wantLog&&!L.date.value){err.textContent='請選擇日期。';L.date.focus();return}
       const o={...base,name,type:R.type.value};
       FIELDS.forEach(([k,,kind])=>{const v=R[k].value.trim();o[k]=kind==='number'?(v===''||isNaN(+v)?'':+v):v});
