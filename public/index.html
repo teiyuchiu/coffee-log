@@ -145,6 +145,7 @@ select:has(option:checked[value=""]){color:color-mix(in srgb,var(--muted) 55%,tr
 select option{color:var(--ink)}
 .cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
 .cards.eq{grid-auto-rows:1fr}
+@media (min-width:860px){.cards.cafes{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense}.icard.shop.one{grid-column:auto}}
 .stars{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
 .stars .star{border:0;background:none;font-size:28px;line-height:1;padding:0 2px;cursor:pointer;color:var(--line)}
 .stars .star.on{color:#d99a1f}
@@ -670,7 +671,7 @@ function cafeCard(c){
     h('span',{class:'sp-tag'},h('b',null,d.name),d.nameEn?h('i',null,d.nameEn):null),
     h('span',{class:'sp-pic'},d.photo?h('img',{src:d.photo,alt:'',loading:'lazy',onerror:e=>{e.target.replaceWith(spr(iconOf(d),1))}}):spr(iconOf(d),1)),
     h('span',{class:'sp-shadow'}))):[h('span',{class:'muted sp-empty'},'還沒有咖啡，點進店裡新增')];
-  return h('div',{class:'icard shop',role:'button',tabindex:'0',style:'--c:'+tcol('can'),onclick:open,onkeydown:e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}}},
+  return h('div',{class:'icard shop'+(ds.length<=1?' one':''),role:'button',tabindex:'0',style:'--c:'+tcol('can'),onclick:open,onkeydown:e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open()}}},
     h('div',{class:'sp-top'},awningEl(),shopSign(c.name)),
     h('div',{class:'sp-row'},...items),
     h('div',{class:'ic-foot'},h('span',null,ds.length+' 款咖啡'),h('span',{class:'muted'},lastD?'最近 '+md(lastD):'')));
@@ -791,7 +792,7 @@ function listView(type){
       const wish=Object.values(S.cafes).filter(c=>c.visited===false&&hit(c)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
       const loose=Object.values(S.items).filter(i=>i.type==='can'&&!(i.cafeId&&S.cafes[i.cafeId])&&(!q||nm(i).toLowerCase().includes(q)));
       const parts=[];
-      if(went.length||wish.length)parts.push(h('div',{class:'cards'},...went.map(cafeCard),...wish.map(cafeCard)));
+      if(went.length||wish.length)parts.push(h('div',{class:'cards cafes'},...went.map(cafeCard),...wish.map(cafeCard)));
       if(loose.length)parts.push(hd('還沒指定咖啡廳的咖啡（'+loose.length+'）'),h('div',{class:'cards eq'},...loose.map(itemCard)));
       grid.replaceChildren(...(parts.length?parts:[h('div',{class:'empty'},h('span',null,q?'找不到符合的咖啡廳':'還沒有咖啡廳'),h('button',{class:'btn primary',type:'button',onclick:()=>openCafeForm(null)},'＋ 新增咖啡廳'))]));
       return;
