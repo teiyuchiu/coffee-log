@@ -175,7 +175,7 @@ select option{color:var(--ink)}
 .ic-line b{font-weight:500;color:var(--ink)}
 .ic-foot{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding-top:6px;border-top:1px dashed var(--line);margin-top:auto}
 .pill{font-size:12px;padding:1px 8px;border-radius:3px;border:1px solid var(--bd);color:var(--ink);font-weight:700;background:color-mix(in srgb,var(--c,var(--accent)) 14%,var(--surface))}
-.ic-spr svg{width:88px;height:auto}.ic-spr .spr-espresso svg{width:62px}.icard.shop{grid-column:1/-1;display:block;padding:0;min-height:0;height:auto;overflow:hidden;cursor:pointer}
+.ic-spr svg{width:88px;height:auto}.ic-spr .spr-espresso svg{width:62px}.icard.shop{grid-column:1/-1;display:flex;flex-direction:column;padding:0;min-height:0;height:auto;overflow:hidden;cursor:pointer}.icard.shop .sp-top{flex:none}.icard.shop .sp-row{flex:1 1 auto}
 .sp-top{position:relative;height:64px}.aw{display:block}.aw svg{display:block;width:100%;height:64px}.aw1{fill:var(--aw1)}.aw2{fill:var(--aw2)}
 .shop-sign{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:max-content;background:var(--sg-bg);border:3px solid #b98a5e;outline:2px solid var(--sg-bg);padding:4px 7px;display:flex;align-items:center;gap:6px;max-width:92%;white-space:nowrap}
 .shop-sign .spr svg{display:block}.sg-txt{display:flex;min-width:0}.sg-txt svg{display:block;max-width:100%;height:auto}.sg-fb{color:#f2c46b;font-weight:700;letter-spacing:1px;font-size:16px;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
@@ -189,7 +189,7 @@ select option{color:var(--ink)}
 .sp-pic img{height:86px;width:86px;object-fit:contain;display:block}.sp-pic .spr svg{display:block;width:auto;height:76px;max-width:100px}.sp-pic .spr-espresso svg{height:54px}
 .sp-shadow{width:54px;height:5px;background:color-mix(in srgb,var(--ink) 12%,transparent);margin-top:3px}
 .sp-empty{padding:18px 0;font-size:13px;width:100%;text-align:center}
-.shop .ic-foot{margin:0 14px;padding:10px 0;border-top:1px dashed var(--line)}
+.shop .ic-foot{margin:auto 14px 0;padding:10px 0;border-top:1px dashed var(--line);flex:none;width:calc(100% - 28px)}
 @keyframes spfloat{50%{transform:translateY(-4px)}}
 @media (min-width:700px){.sp-pic{height:120px}.sp-pic img{width:112px;height:112px}.sp-pic .spr svg{height:104px;max-width:140px}.sp-pic .spr-espresso svg{height:74px}.sp-tag b{font-size:14px}.sp-tag i{font-size:10px}.sp-item{flex-basis:140px}}
 .ico-row{display:flex;gap:6px;flex-wrap:wrap}.ico-b{flex:1 1 92px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:2px solid var(--bd);border-radius:5px;background:var(--surface);cursor:pointer;font-size:12px;font-weight:700;color:var(--ink)}
